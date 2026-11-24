@@ -15,6 +15,10 @@
 [![License](https://img.shields.io/github/license/ayuanlmo/QM-Transform?style=for-the-badge)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-lightgrey?style=for-the-badge)](https://github.com/ayuanlmo/QM-Transform/releases)
 
+<a href="https://get.microsoft.com/installer/download/9p3jf7s7zmmb?referrer=appbadge" target="_self" >
+	<img src="https://get.microsoft.com/images/zh-cn%20light.svg" width="200" alt="Download from the Microsoft Store"/>
+</a>
+
 ---
 
 </div>
