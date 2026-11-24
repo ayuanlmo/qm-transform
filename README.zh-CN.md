@@ -188,7 +188,7 @@ Windows 版同时以 `.msix` 形式发布到 Microsoft Store。
 - **前端**：React 18 + TypeScript + Redux Toolkit
 - **UI**：Microsoft Fluent UI
 - **桌面层**：Electron
-- **构建**：CRACO + Electron Builder（`.exe`/`.dmg`）+ Electron Forge（`.msix`）
+- **构建**：Vite + Electron Builder（`.exe`/`.dmg`）+ Electron Forge（`.msix`）
 - **媒体引擎**：FFmpeg（静态链接）
 - **国际化**：i18next
 
@@ -221,7 +221,7 @@ MSIX 通道的要求和已知的坑：
 
 - `.npmrc` 要保留 `node-linker=hoisted`；`package.json` 的 `pnpm.onlyBuiltDependencies` 要保留 `electron`
   和 `ffmpeg-static`，否则 pnpm 不跑依赖的安装后脚本，这两个二进制根本不会下载，报错还看着不像这个原因
-- 构建工具链（`react-scripts` 那一串）必须留在 `devDependencies`：打包按生产依赖闭包收文件，挂在
+- 构建工具链（`vite` 那一串）必须留在 `devDependencies`：打包按生产依赖闭包收文件，挂在
   `dependencies` 上就会被一起打进应用包里
 - 打包需要跟 `dist/` 同卷的暂存目录，可用 `QM_PACKAGER_TMPDIR` 指定
 - 打包时别开着 `pnpm start`，并把 `dist/`、`out/` 从 IDE 索引里排除——它们会占着打好的 `app.asar` 不放

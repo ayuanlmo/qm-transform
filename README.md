@@ -190,7 +190,7 @@ If this project helps you, please consider:
 - **Frontend**: React 18 + TypeScript + Redux Toolkit
 - **UI**: Microsoft Fluent UI
 - **Desktop**: Electron
-- **Build**: CRACO + Electron Builder (`.exe`/`.dmg`) + Electron Forge (`.msix`)
+- **Build**: Vite + Electron Builder (`.exe`/`.dmg`) + Electron Forge (`.msix`)
 - **Media engine**: FFmpeg (statically linked)
 - **i18n**: i18next
 
@@ -225,7 +225,7 @@ Requirements and gotchas for the MSIX channel:
 - `.npmrc` must keep `node-linker=hoisted`, and `pnpm.onlyBuiltDependencies` in `package.json` must keep
   `electron` and `ffmpeg-static` — pnpm skips dependency post-install scripts otherwise, so those binaries
   are simply never downloaded and the failure looks unrelated
-- Build tooling (`react-scripts` and friends) belongs in `devDependencies`: packaging ships the production
+- Build tooling (`vite` and friends) belongs in `devDependencies`: packaging ships the production
   dependency closure, so a build tool in `dependencies` ends up inside the app package
 - Packaging needs a staging directory on the same volume as `dist/` (`QM_PACKAGER_TMPDIR` overrides it)
 - Don't run `pnpm start` while packaging, and exclude `dist/` and `out/` from your IDE's indexer — both hold

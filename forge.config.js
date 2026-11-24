@@ -55,10 +55,10 @@ const findWindowsKitVersion = () => {
     return candidates.length > 0 ? candidates[candidates.length - 1] : undefined;
 };
 
-// 进包的根条目：build/ 是 tsc + CRA 的产物，LICENSE 是 Electron 附带的许可
+// 进包的根条目：build/ 是 tsc + Vite 的产物，LICENSE 是 Electron 附带的许可
 const INCLUDED_ROOT_ENTRIES = new Set(['build', 'node_modules', 'package.json', 'LICENSE']);
 
-// node_modules 下这些子目录跟运行无关：pnpm 的虚拟store、CRA 的编译缓存、npm 的 shim
+// node_modules 下这些子目录跟运行无关：pnpm 的虚拟store、前端工具缓存、npm 的 shim
 const IGNORED_NODE_MODULES_ENTRIES = new Set(['.pnpm', '.cache', '.bin', '.package-lock.json']);
 
 // 打包暂存目录。默认放在 out/ 的同卷兄弟目录：packager 收尾是 rename(staging -> out/xxx)，
@@ -109,7 +109,7 @@ module.exports = {
             // bin/Ffmpeg.ts 会把 app.asar 改写成 app.asar.unpacked。
             unpack: '**/node_modules/{ffmpeg-static,ffprobe-static}/**'
         },
-        // 运行时真正需要的只有 build/（tsc + CRA 的产物）、生产依赖和 package.json。
+        // 运行时真正需要的只有 build/（tsc + Vite 的产物）、生产依赖和 package.json。
         // 逐条列黑名单漏一项就往包里塞几百 MB（实测 node_modules/.cache 一项就 548MB），
         // 所以改成根目录白名单：没点名的根条目一律不进包。
         ignore: (filePath) => {

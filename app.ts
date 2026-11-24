@@ -12,7 +12,7 @@ import Extensions from "./DevTools";
 
 const __DEV_MODEL: boolean = !app.isPackaged;
 
-// 开发期资源在 <项目根>/public，打包后 CRA 把 public 内容平铺进 build/，
+// 开发期资源在 <项目根>/public，打包后 Vite 把 public 内容平铺进 build/，
 // 而 WindowsApps 等安装位的 CWD 不是安装目录，所以必须用绝对路径解析。
 const resolveIcon = (): string => {
     const candidates: string[] = [join(__dirname, 'favicon.ico'), join(app.getAppPath(), 'public', 'favicon.ico')];
