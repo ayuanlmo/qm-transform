@@ -209,6 +209,14 @@
     "hide": "최소화",
     "closeMessage": "정말 닫으시겠습니까?"
   },
+  "videoCompress": {
+    "compressionRate": "압축률",
+    "rateValue": "{{rate}}% · CRF {{crf}}",
+    "hint": "값이 높을수록 더 강하게 압축합니다. 실제 파일 크기는 영상 내용, 인코더, 오디오 트랙에 따라 달라집니다.",
+    "outputSameFormat": "출력: 원본 형식, 해상도, 오디오 유지",
+    "startAll": "모두 압축",
+    "stopAll": "모두 중지"
+  },
   "videoConcat": {
     "onlyOneVideo": "병합하려면 최소 2개의 동영상이 필요합니다",
     "startMerge": "병합 시작",

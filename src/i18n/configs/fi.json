@@ -209,6 +209,14 @@
     "hide": "Pienennä",
     "closeMessage": "Haluatko varmasti sulkea?"
   },
+  "videoCompress": {
+    "compressionRate": "Pakkaussuhde",
+    "rateValue": "{{rate}}% · CRF {{crf}}",
+    "hint": "Suuremmat arvot pakkaavat voimakkaammin. Todellinen tiedostokoko riippuu videosisällöstä, enkooderista ja ääniraidoista.",
+    "outputSameFormat": "Tuloste: säilytä lähdemuoto, resoluutio ja ääni",
+    "startAll": "Pakkaa kaikki",
+    "stopAll": "Pysäytä kaikki"
+  },
   "videoConcat": {
     "onlyOneVideo": "Tarvitaan vähintään 2 videota yhdistämiseen",
     "startMerge": "Aloita yhdistäminen",

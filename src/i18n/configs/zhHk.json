@@ -210,6 +210,14 @@
     "hide": "最小化",
     "closeMessage": "你確定要關閉嗎？"
   },
+  "videoCompress": {
+    "compressionRate": "壓縮率",
+    "rateValue": "{{rate}}% · CRF {{crf}}",
+    "hint": "數值越高壓縮越強，實際檔案大小取決於影片內容、編碼器和音軌。",
+    "outputSameFormat": "輸出：保持來源格式、解析度與音軌",
+    "startAll": "全部壓縮",
+    "stopAll": "停止全部"
+  },
   "videoConcat": {
     "onlyOneVideo": "至少需要 2 個影片才能合併",
     "startMerge": "開始合併",

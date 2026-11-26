@@ -10,6 +10,9 @@ import TransformAudio from "../bin/TransformAudio";
 import ConcatVideo, {IConcatPayload} from "../bin/ConcatVideo";
 import taskManager from "../bin/TaskManager";
 import Logger from "../lib/Logger";
+import Media from "../bin/Media";
+import {existsSync} from "node:fs";
+import {isValidCompressionRate} from "../shared/videoCompress";
 
 const guard = (
     ctx: IpcMainEvent,
@@ -45,6 +48,25 @@ class TaskIpc {
         ipcMain.on('main:on:task-create:video-media-transform', (ctx: IpcMainEvent, mediaInfo: IMediaInfo): void => {
             guard(ctx, mediaInfo?.id ?? '', mediaInfo?.baseName ?? '', mediaInfo?.fullPath ?? '',
                 (): Promise<void> => TransformVideo.transformVideoMedia(mediaInfo, ctx));
+        });
+        ipcMain.on('main:on:task-create:video-compress', (ctx: IpcMainEvent, mediaInfo: IMediaInfo): void => {
+            guard(ctx, mediaInfo?.id ?? '', mediaInfo?.baseName ?? '', mediaInfo?.fullPath ?? '',
+                (): Promise<void> => {
+                    if (!mediaInfo || typeof mediaInfo !== 'object')
+                        throw new Error('Invalid video compression task.');
+                    if (typeof mediaInfo.id !== 'string' || !mediaInfo.id.trim())
+                        throw new Error('Video compression task ID is missing.');
+                    if (typeof mediaInfo.fullPath !== 'string' || !mediaInfo.fullPath.trim() || !existsSync(mediaInfo.fullPath))
+                        throw new Error('The source video file does not exist.');
+                    if (!mediaInfo.mediaInfo || !Media.targetIs(mediaInfo.mediaInfo, 'video'))
+                        throw new Error('The selected file does not contain a video stream.');
+                    if (!isValidCompressionRate(mediaInfo.compressionRate))
+                        throw new Error('Compression rate must be a finite number between 0 and 100.');
+                    if (!mediaInfo.optFormat && (!mediaInfo.format || mediaInfo.format === 'unknown'))
+                        throw new Error('The source video container could not be determined.');
+
+                    return TransformVideo.transformVideoMedia(mediaInfo, ctx);
+                });
         });
         ipcMain.on('main:on:task-create:audio-media-transform', (ctx: IpcMainEvent, mediaInfo: IMediaInfo): void => {
             guard(ctx, mediaInfo?.id ?? '', mediaInfo?.baseName ?? '', mediaInfo?.fullPath ?? '', (): void => {

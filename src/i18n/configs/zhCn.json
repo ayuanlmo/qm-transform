@@ -216,6 +216,14 @@
     "hide": "最小化",
     "closeMessage": "你确定要关闭吗？"
   },
+  "videoCompress": {
+    "compressionRate": "压缩率",
+    "rateValue": "{{rate}}% · CRF {{crf}}",
+    "hint": "数值越高压缩越强，实际文件大小取决于视频内容、编码器和音轨。",
+    "outputSameFormat": "输出：保持源格式、分辨率与音轨",
+    "startAll": "全部压缩",
+    "stopAll": "停止全部"
+  },
   "videoConcat": {
     "onlyOneVideo": "至少需要 2 个视频才能合并",
     "startMerge": "开始合并",

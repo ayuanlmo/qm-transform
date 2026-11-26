@@ -249,6 +249,8 @@
     }
 
     .task-list-footer-content {
+      box-sizing: border-box;
+      min-height: 5rem;
       padding: 1.5rem;
       display: flex;
       justify-content: space-between;

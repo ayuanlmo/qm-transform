@@ -1,5 +1,6 @@
 import {FfprobeData, FfprobeStream} from "fluent-ffmpeg";
 import path from "path";
+import {existsSync} from "node:fs";
 import {v4} from "uuid";
 import {getLocalConfigAsMain} from "./Conf";
 
@@ -271,6 +272,42 @@ class Media {
         }
 
         return path.resolve(outputDir, `${outputBaseName}.${outputExt}`);
+    }
+
+    public static buildCompressionOutputPath(
+        sourcePath: string,
+        outputDir: string,
+        outputBaseName: string,
+        outputExt: string,
+        reservedPaths: ReadonlySet<string> = new Set()
+    ): string {
+        const candidate: string = Media.buildOutputPath(outputDir, outputBaseName, outputExt);
+        const normalize: (value: string) => string = process.platform === 'win32'
+            ? (value: string): string => value.toLowerCase()
+            : (value: string): string => value;
+        const reserved: Set<string> = new Set(Array.from(reservedPaths, normalize));
+        const source: string = normalize(path.resolve(sourcePath));
+        const isAvailable = (value: string): boolean => {
+            const normalized: string = normalize(value);
+
+            return normalized !== source && !reserved.has(normalized) && !existsSync(value);
+        };
+
+        if (isAvailable(candidate)) return candidate;
+
+        const extension: string = `.${outputExt.replace(/^\./, '')}`;
+        const stem: string = candidate.toLowerCase().endsWith(extension.toLowerCase())
+            ? candidate.slice(0, -extension.length)
+            : candidate;
+        let index: number = 0;
+
+        for (; ;) {
+            const suffix: string = index === 0 ? '-compressed' : `-compressed-${index}`;
+            const next: string = path.resolve(outputDir, `${stem}${suffix}${extension}`);
+
+            if (isAvailable(next)) return next;
+            index += 1;
+        }
     }
 }
 

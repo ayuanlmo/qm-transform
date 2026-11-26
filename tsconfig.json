@@ -23,6 +23,7 @@
     "app.ts",
     "main.ts",
     "DevTools.ts",
+    "shared",
     "types/global.d.ts"
   ],
   "exclude": [

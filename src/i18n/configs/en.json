@@ -216,6 +216,14 @@
     "hide": "Minimize",
     "closeMessage": "Are you sure you want to close?"
   },
+  "videoCompress": {
+    "compressionRate": "Compression rate",
+    "rateValue": "{{rate}}% · CRF {{crf}}",
+    "hint": "Higher values compress more strongly. Actual file size depends on the video content, encoder, and audio tracks.",
+    "outputSameFormat": "Output: keep source format, resolution, and audio",
+    "startAll": "Compress All",
+    "stopAll": "Stop All"
+  },
   "videoConcat": {
     "onlyOneVideo": "At least 2 videos required to merge",
     "startMerge": "Start Merge",

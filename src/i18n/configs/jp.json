@@ -209,6 +209,14 @@
     "hide": "最小化",
     "closeMessage": "本当に閉じますか？"
   },
+  "videoCompress": {
+    "compressionRate": "圧縮率",
+    "rateValue": "{{rate}}% · CRF {{crf}}",
+    "hint": "値が高いほど圧縮が強くなります。実際のファイルサイズは動画内容、エンコーダー、音声トラックによって異なります。",
+    "outputSameFormat": "出力：元の形式、解像度、音声を維持",
+    "startAll": "すべて圧縮",
+    "stopAll": "すべて停止"
+  },
   "videoConcat": {
     "onlyOneVideo": "マージには少なくとも2つのビデオが必要です",
     "startMerge": "マージ開始",

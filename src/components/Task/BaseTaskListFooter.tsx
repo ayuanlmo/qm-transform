@@ -13,10 +13,12 @@ export interface ITaskListFooterProps {
     onStartAll?: () => void;
     onStopAll?: () => void;
     batch?: IBatchState;
+    startLabel?: string;
+    stopLabel?: string;
 }
 
 const BaseTaskListFooter: React.FC<ITaskListFooterProps> = (props: ITaskListFooterProps): React.JSX.Element => {
-    const {surface, onStartAll, onStopAll, batch} = props;
+    const {surface, onStartAll, onStopAll, batch, startLabel, stopLabel} = props;
     const {t} = useTranslation();
     const isRunning: boolean = batch ? (batch.status === 'running' || batch.status === 'paused' || batch.status === 'stopping') && batch.running.length > 0 : false;
     const total: number = batch ? batch.queue.length + batch.running.length : 0;
@@ -48,7 +50,9 @@ const BaseTaskListFooter: React.FC<ITaskListFooterProps> = (props: ITaskListFoot
                         appearance="primary"
                         disabled={!onStartAll && !onStopAll}
                     >
-                        {isRunning ? t('mediaFile.options.stopAll') : t('mediaFile.options.startConversionAll')}
+                        {isRunning
+                            ? stopLabel || t('mediaFile.options.stopAll')
+                            : startLabel || t('mediaFile.options.startConversionAll')}
                     </Button>
                 </div>
             </div>

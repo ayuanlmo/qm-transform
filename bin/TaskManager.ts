@@ -428,6 +428,14 @@ class TaskManager {
         await mergeSegment(task.outputPath, partPath, task.outputPath);
     }
 
+    public getRegisteredOutputPaths(): Set<string> {
+        return new Set(
+            Array.from(this.tasks.values())
+                .map((task: ITaskProcess): string | undefined => task.outputPath)
+                .filter((outputPath: string | undefined): outputPath is string => !!outputPath)
+        );
+    }
+
     /**
      * Check if task is paused
      */

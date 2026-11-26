@@ -64,6 +64,7 @@ declare global {
         status: 'ready' | 'processing' | 'paused' | 'complete' | 'error'; // 状态
         progress: number; // 进度（0-100）
         quality: MediaQuality;
+        compressionRate?: number;
         videoParams: VideoEncodingParams;
         audioParams: AudioEncodingParams;
     }
