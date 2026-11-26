@@ -1,5 +1,5 @@
 import * as React from "react";
-import {ListItem, Card, ProgressBar, Button, Spinner, Text, Tooltip} from "@fluentui/react-components";
+import {Button, Card, ListItem, ProgressBar, Spinner, Text, Tooltip} from "@fluentui/react-components";
 import {LauncherSettings24Regular} from "@fluentui/react-icons";
 import YExtendTemplate from "../YExtendTemplate";
 import {formatDuration, formatFileSize} from "../../utils";
@@ -129,8 +129,7 @@ const BaseTaskItem: React.FC<IBaseTaskItemProps> = (props: IBaseTaskItemProps): 
                                         if (isProcessing && !isPaused) return;
                                         onOpenSettings();
                                     }}
-                                />
-                                }
+                                />}
                             </div>
                             <div>
                                 {canPauseResume ?

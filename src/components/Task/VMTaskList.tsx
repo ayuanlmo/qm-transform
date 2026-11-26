@@ -1,17 +1,17 @@
 import * as React from "react";
 import {
-    DndContext,
     closestCenter,
+    DndContext,
+    DragEndEvent,
     KeyboardSensor,
     PointerSensor,
     useSensor,
-    useSensors,
-    DragEndEvent
+    useSensors
 } from "@dnd-kit/core";
 import {arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy} from "@dnd-kit/sortable";
 import {useDispatch, useSelector} from "react-redux";
 import {RootState} from "../../store";
-import {reorderVcTask, removeCurrentVcTaskItem} from "../../store/VideoConcatStore";
+import {removeCurrentVcTaskItem, reorderVcTask} from "../../store/VideoConcatStore";
 import VMTaskItem from "./VMTaskItem";
 import TaskOptions from "./TaskOptions";
 
@@ -74,7 +74,7 @@ const VMTaskList: React.FC = (): React.JSX.Element => {
                     </SortableContext>
                 </DndContext>
             </div>
-            <TaskOptions />
+            <TaskOptions/>
         </div>
     );
 };

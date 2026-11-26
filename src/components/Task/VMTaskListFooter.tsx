@@ -16,8 +16,7 @@ import {
 } from "../../store/VideoConcatStore";
 import {sendIpcMessage} from "../../bin/IPC";
 import {useMainEventListener} from "../../bin/Hooks";
-import {getAvailableResolutions} from "../VT/const";
-import {codecOptions} from "../VT/const";
+import {codecOptions, getAvailableResolutions} from "../VT/const";
 import {IFormatType, videoFormatType} from "../../const/formatType";
 import {getUUID} from "../../utils";
 

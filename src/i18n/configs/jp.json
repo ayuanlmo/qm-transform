@@ -42,7 +42,7 @@
     "hardwareDecoding": "ハードウェアデコード",
     "hardwareDecodingDesc": "ハードウェアデコードはGPUを使用して処理を高速化し、CPUの負担を軽減します。",
     "gpuDecoderMethod": "GPUデコーダー方式",
-     "gpuDecoderMethodDesc": "ハードウェアおよびドライバが正常に動作していることを確認してください。エラーが発生した場合は、デコーダーとしてCPUを選択してください。",
+    "gpuDecoderMethodDesc": "ハードウェアおよびドライバが正常に動作していることを確認してください。エラーが発生した場合は、デコーダーとしてCPUを選択してください。",
     "customFileName": {
       "label": "ファイル名",
       "origin": "元の名前",
@@ -56,7 +56,8 @@
     "tmpFile": "一時ファイル",
     "preventLowPowerMode": "低電力モードを防止",
     "preventLowPowerModeDesc": "{{os}}がスリープや一時停止状態に入らないようにします。このセッションのみ有効です。",
-    "logLevel": "ログレベル","logLevelDesc": "メインプロセスのログ出力レベルを制御します。変更は即座に反映されます。"
+    "logLevel": "ログレベル",
+    "logLevelDesc": "メインプロセスのログ出力レベルを制御します。変更は即座に反映されます。"
   },
   "playerSetting": {
     "label": "プレイヤー設定",

@@ -51,14 +51,14 @@ export const Dialog: React.FC<IDialogProps> = (props: IDialogProps) => {
             <DialogSurface>
                 <DialogBody>
                     <DialogTitle action={
-                        titleClose ? <DialogTrigger>
-                            <Button
-                                icon={<Dismiss24Regular/>}
-                                appearance="subtle"
-                                aria-label="close"
-                            />
-                        </DialogTrigger> : undefined
-                    }>
+                                     titleClose ? <DialogTrigger>
+                                         <Button
+                                             icon={<Dismiss24Regular/>}
+                                             appearance="subtle"
+                                             aria-label="close"
+                                         />
+                                     </DialogTrigger> : undefined
+                                 }>
                         {title}
                     </DialogTitle>
                     <DialogContent>

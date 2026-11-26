@@ -192,7 +192,7 @@ class Media {
      * **/
     public static getCustomMediaFileName(originPath: string, rule: string, targetExt?: string): string {
         const date: Date = new Date();
-        const ext: string = targetExt ? `.${targetExt.replace(/^\./, '')}` : (path.extname(originPath) || '.mov');
+        const ext: string = targetExt ? `.${targetExt.replace(/^\./, '')}` : path.extname(originPath) || '.mov';
         const time: string = `${new Date().getUTCFullYear()}${date.getMonth() + 1}${date.getUTCDate()}`;
         const baseName: string = path.basename(originPath, path.extname(originPath));
         const random: string = v4().split('-')[0];

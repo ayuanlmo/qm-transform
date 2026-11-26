@@ -144,7 +144,7 @@ class TaskManager {
         if (!task || task.startSeconds <= 0 || task.totalSeconds <= 0) return percent;
 
         const segmentSeconds: number = parseTimemark(timemark) ?? 0;
-        const global: number = Math.round(((task.startSeconds + segmentSeconds) / task.totalSeconds) * 100);
+        const global: number = Math.round((task.startSeconds + segmentSeconds) / task.totalSeconds * 100);
 
         task.lastPercent = Math.max(task.lastPercent, Math.min(global, 99));
 
@@ -224,14 +224,14 @@ class TaskManager {
         if (partPath === task.outputPath) {
             // 第一段本来就写在产物路径上，它自身已是完整可播放的片段，无需合并
             task.startSeconds = written;
-            Logger.info(`Task ${taskId} paused at ${written.toFixed(2)}s (${Math.round((written / task.totalSeconds) * 100)}%)`);
+            Logger.info(`Task ${taskId} paused at ${written.toFixed(2)}s (${Math.round(written / task.totalSeconds * 100)}%)`);
             return true;
         }
 
         try {
             await mergeSegment(task.outputPath as string, partPath, task.outputPath as string);
             task.startSeconds += written;
-            Logger.info(`Task ${taskId} paused at ${task.startSeconds.toFixed(2)}s (${Math.round((task.startSeconds / task.totalSeconds) * 100)}%)`);
+            Logger.info(`Task ${taskId} paused at ${task.startSeconds.toFixed(2)}s (${Math.round(task.startSeconds / task.totalSeconds * 100)}%)`);
         } catch (e) {
             // 合并失败不该吞掉已有成果：丢掉本段，恢复时从上一个检查点重转
             discardFile(partPath);
@@ -327,7 +327,7 @@ class TaskManager {
         const startSeconds: number = task.startSeconds;
 
         // 已有成品片段时必须写到新分段，直接写 outputPath 会把它截断
-        task.partPath = startSeconds > 0 ? partPathFor(outputPath, ++task.partSeq) : outputPath;
+        task.partPath = startSeconds > 0 ? partPathFor(outputPath, task.partSeq += 1) : outputPath;
         task.isPaused = false;
 
         try {

@@ -8,7 +8,7 @@ import YExtendTemplate from "../YExtendTemplate";
 import {useMainEventListener} from "../../bin/Hooks";
 import {sendIpcMessage} from "../../bin/IPC";
 import {LogLevels} from "./Config";
-import {useSelector, useDispatch} from "react-redux";
+import {useDispatch, useSelector} from "react-redux";
 import {RootState} from "../../store";
 import {setCurrentSettingConfig} from "../../store/AppStore";
 import type {LogLevel} from "electron-log";

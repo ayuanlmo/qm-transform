@@ -20,7 +20,7 @@ const AppMain = (): React.JSX.Element => {
             <div className={'main-app main-menu-drawer'}>
                 <ErrorMessageToast/>
                 <TaskPendingToast/>
-                <TaskEndToast />
+                <TaskEndToast/>
                 <UpdateToast/>
                 <LeftMenu/>
                 <div

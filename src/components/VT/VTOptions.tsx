@@ -11,7 +11,8 @@ import {Divider, InfoLabel, Label, Select} from "@fluentui/react-components";
 import {useTranslation} from "react-i18next";
 import {
     codecOptions,
-    getAvailableResolutions, IResolutionOption,
+    getAvailableResolutions,
+    IResolutionOption,
     pixelFormatOptions,
     presetOptions,
     qualityOptions,

@@ -6,7 +6,8 @@ import {
     Input,
     InteractionTag,
     InteractionTagPrimary,
-    Label, Link,
+    Label,
+    Link,
     Select,
     Text
 } from "@fluentui/react-components";
@@ -313,7 +314,8 @@ const OutputSetting: React.FC = (): React.JSX.Element => {
                             </Divider>
                         </div>
                     </div>
-                    <YExtendTemplate show={!isLinux && currentSettingConfig.output.codecType === 'GPU' && detectedGpu !== 'unknown'}>
+                    <YExtendTemplate
+                        show={!isLinux && currentSettingConfig.output.codecType === 'GPU' && detectedGpu !== 'unknown'}>
                         <div
                             className={`system-setting-item animated ${currentSettingConfig.output.codecType === 'GPU' ? 'zoomIn' : 'zoomOut'}`}>
                             <Label>

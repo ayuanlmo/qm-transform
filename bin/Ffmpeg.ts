@@ -8,13 +8,7 @@ import path from "path";
 import {existsSync} from "node:fs";
 import {ChildProcess, spawn} from "node:child_process";
 import Logger from "../lib/Logger";
-import {
-    classifyProbeStderr,
-    distillStderr,
-    MediaErrorCode,
-    MediaProbeError,
-    validateMediaFile
-} from "./MediaError";
+import {classifyProbeStderr, distillStderr, MediaErrorCode, MediaProbeError, validateMediaFile} from "./MediaError";
 
 export {MediaErrorCode, MediaProbeError} from "./MediaError";
 
@@ -103,19 +97,21 @@ class Ffmpeg {
         return new Promise((resolve, reject): void => {
             if (!ffmpegPath) {
                 const err = new MediaProbeError('media-binary-missing', mediaFile, 'FFmpeg runtime is unavailable.');
+
                 report(ctx, err);
                 reject(err);
                 return;
             }
 
-            let stderr = '';
-            let settled = false;
-            let proc: ChildProcess;
+            let stderr: string = '';
+            let settled: boolean = false;
+            let proc: ChildProcess | null = null;
 
             try {
                 proc = spawn(ffmpegPath, args, {windowsHide: true});
             } catch (e) {
-                const err = new MediaProbeError(failCode, mediaFile, distillStderr((e as Error).message), (e as Error).message);
+                const err: MediaProbeError = new MediaProbeError(failCode, mediaFile, distillStderr((e as Error).message), (e as Error).message);
+
                 report(ctx, err);
                 reject(err);
                 return;
@@ -156,8 +152,8 @@ class Ffmpeg {
         });
     }
 
-/**
- * @method isEncoderAvailable
+    /**
+     * @method isEncoderAvailable
      * @param {string} encoder - 编码器名，如 h264_qsv
      * @returns {Promise<boolean>}
      * @description 编码器出现在 `-encoders` 列表里并不代表真的能用：h264_amf 在 ffmpeg 构建里始终存在，
@@ -171,7 +167,7 @@ class Ffmpeg {
         if (!ffmpegPath) return false;
 
         const available: boolean = await new Promise<boolean>((resolve): void => {
-            let proc: ChildProcess;
+            let proc: ChildProcess | null = null;
 
             try {
                 proc = spawn(ffmpegPath, [
@@ -368,7 +364,7 @@ class Ffmpeg {
             // 直接驱动 ffprobe 而非 fluent-ffmpeg.ffprobe：需要 -v error 抑制版本横幅、
             // 需要可取消的子进程句柄，以及可区分的 error/close 事件。
             const args: string[] = ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', mediaFile];
-            let proc: ChildProcess;
+            let proc: ChildProcess | null = null;
 
             try {
                 proc = spawn(ffprobePath, args, {windowsHide: true});

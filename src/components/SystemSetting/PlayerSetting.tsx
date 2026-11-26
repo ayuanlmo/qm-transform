@@ -13,8 +13,7 @@ import AppConfig from "../../conf/AppConfig";
 import {windowsMediaPlayerDefaultPath} from "../../conf/DefaultSettingConfig";
 import {MediaPlayerForMacOS, MediaPlayerForWindows} from "./Config";
 import type Electron from 'electron';
-import {pathParse} from "../../utils/Global";
-import Global from "../../utils/Global";
+import Global, {pathParse} from "../../utils/Global";
 
 const {ipcRenderer} = Global.requireNodeModule<typeof Electron>('electron');
 const selectMediaPlayerEventName = 'window:on:select-media-player-path';

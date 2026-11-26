@@ -37,7 +37,7 @@ const About: ForwardRefExoticComponent<RefAttributes<IAboutRef>> = forwardRef((_
     const appVersion: string = useSelector((state: RootState): string => state.app.appVersion);
 
     // MSIX 通道没有自更新：主进程不实例化 AppUpdate，这里把"检查更新"换成商店管理的说明
-    useMainEventListener<{managedByStore: boolean}>('main:on:update-mode', (data): void => {
+    useMainEventListener<{ managedByStore: boolean }>('main:on:update-mode', (data): void => {
         setManagedByStore(data.managedByStore);
     });
 

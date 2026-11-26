@@ -8,6 +8,7 @@
     "outDir": "build",
     "jsx": "react-jsx",
     "resolveJsonModule": true,
+    "removeComments": true,
     "baseUrl": ".",
     "lib": [
       "esnext",

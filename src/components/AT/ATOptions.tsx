@@ -10,7 +10,7 @@ import React, {
 import {Button, Divider, Label, Select, Text} from "@fluentui/react-components";
 import {useTranslation} from "react-i18next";
 import TaskFormats from "../Task/TaskFormats";
-import {IFormatType, audioFormatType} from "../../const/formatType";
+import {audioFormatType, IFormatType} from "../../const/formatType";
 
 export interface IATOptionsProps {
     mediaInfo: IMediaInfo;
