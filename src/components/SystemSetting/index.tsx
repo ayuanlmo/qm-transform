@@ -33,15 +33,24 @@ const SystemSetting: React.FC = (): React.JSX.Element => {
                     <div>
                         <div className={'system-setting-tab animated slideInDown'}>
                             <TabList
+                                className={'system-setting-tab-list'}
                                 defaultSelectedValue={tabSelected}
                                 onTabSelect={(event: any, {value}: any) => {
                                     setTabSelected(value);
                                 }}
                             >
-                                <Tab value={1}>{t('themeSetting.label')}</Tab>
-                                <Tab value={2}>{t('outputSetting.label')}</Tab>
-                                <Tab value={3}>{t('playerSetting.label')}</Tab>
-                                <Tab value={4}>{t('otherSetting.label')}</Tab>
+                                <Tab className={'system-setting-tab-item'} value={1} title={t('themeSetting.label')}>
+                                    {t('themeSetting.label')}
+                                </Tab>
+                                <Tab className={'system-setting-tab-item'} value={2} title={t('outputSetting.label')}>
+                                    {t('outputSetting.label')}
+                                </Tab>
+                                <Tab className={'system-setting-tab-item'} value={3} title={t('playerSetting.label')}>
+                                    {t('playerSetting.label')}
+                                </Tab>
+                                <Tab className={'system-setting-tab-item'} value={4} title={t('otherSetting.label')}>
+                                    {t('otherSetting.label')}
+                                </Tab>
                             </TabList>
                         </div>
                         <div style={{

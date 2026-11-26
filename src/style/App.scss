@@ -7,8 +7,10 @@
 .main-app {
   display: flex;
 
-  .main-menu-collapse {
+  .main-menu.main-menu-collapse {
     width: 6.25rem !important;
+    min-width: 6.25rem;
+    max-width: 6.25rem;
 
     .main-menu-content-item {
       width: 3.75rem !important;
@@ -272,10 +274,11 @@
   }
 
   .main-menu {
-    width: 16.25rem;
+    width: max-content;
+    min-width: 12.5rem;
     height: 100vh;
     flex-shrink: 0;
-    transition: all .2s;
+    transition: width .2s;
 
     .main-menu-app-logo {
       display: flex;
@@ -297,6 +300,10 @@
     }
 
     .main-menu-content {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: stretch;
+      max-width: 100%;
       margin-top: 2.5rem;
 
       .main-menu-content-item-active {
@@ -307,11 +314,12 @@
           content: '';
           position: absolute;
           width: 0.1875rem;
-          height: 1.5rem;
+          height: 50%;
           flex-shrink: 0;
           border-radius: 0.5rem;
           background: #0688E5;
           top: .75rem;
+          left: 0;
           animation: h .2s;
 
           @keyframes h {
@@ -326,16 +334,20 @@
       }
 
       .main-menu-content-item {
-        width: 13.75rem;
+        box-sizing: border-box;
+        align-items: center;
+        width: auto;
         height: 3rem;
         flex-shrink: 0;
-        margin-left: 1.25rem;
+        margin-right: 1.25rem;
         margin-bottom: .75rem;
+        margin-left: 1.25rem;
+        padding: 0 1.25rem;
+        gap: .75rem;
 
         .main-menu-content-item-ico {
-          margin-top: 0.94rem;
-          margin-left: 1.25rem;
-
+          display: flex;
+          flex-shrink: 0;
 
           img {
             width: 1.25rem;
@@ -345,11 +357,14 @@
         }
 
         .main-menu-content-item-name {
-          line-height: 3rem;
-          margin-left: .75rem;
+          min-width: 0;
+          overflow: hidden;
           font-size: 1rem;
           font-style: normal;
           font-weight: 300;
+          line-height: 1.4;
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
 
         &:hover {
@@ -362,12 +377,14 @@
     }
   }
 
-  .app-content-max {
-    width: calc(100vw - 6.25rem);
+  .app-content-max,
+  .app-content {
+    flex: 1;
+    width: auto;
+    min-width: 0;
   }
 
   .app-content {
-    width: calc(100vw - 16.25rem);
 
     .main-content {
       width: 100%;
@@ -383,10 +400,10 @@
 
   .system-setting {
     bottom: 1.88rem;
-    width: 13.75rem;
+    width: calc(100% - 2.5rem);
     height: 3rem;
     margin-top: 1rem;
-    margin-left: 1.38rem;
+    margin-left: 1.25rem;
 
     .system-setting-content {
       width: 100%;
@@ -404,11 +421,16 @@
       }
 
       svg {
-        margin-left: 1.38rem;
+        flex-shrink: 0;
+        margin-left: 1.25rem;
       }
 
       span {
+        min-width: 0;
         margin-left: .63rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
     }
   }
@@ -444,44 +466,65 @@
   }
 
   .main-app-drop-file {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 100%;
     height: calc(100% - (2.5rem + 2.69rem));
+    min-height: 0;
+    padding: clamp(.75rem, 2vmin, 1.5rem);
 
     .main-app-drop-file-content {
-      width: 32.5rem;
-      height: 18.75rem;
-      flex-shrink: 0;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: min(32.5rem, 100%);
+      height: min(18.75rem, 100%);
+      min-width: 0;
+      min-height: 0;
+      padding: clamp(1rem, 3vmin, 2rem);
       border-radius: 1.25rem;
-      left: calc((100% - 32.5rem) / 2);
-      top: calc((100% - 21.8rem) / 2);
-      transition: all .2s;
+      transition: border-color .2s, box-shadow .2s;
       text-align: center;
 
       .main-app-drop-file-content-icon {
-        width: 3.75rem;
-        height: 3.75rem;
+        width: clamp(2.5rem, 7vmin, 3.75rem);
+        height: clamp(2.5rem, 7vmin, 3.75rem);
         flex-shrink: 0;
-        margin: 5.25rem auto auto;
+
+        svg {
+          display: block;
+          width: 100%;
+          height: 100%;
+        }
       }
 
       .main-app-drop-file-content-message {
+        max-width: 100%;
+        margin-top: clamp(.75rem, 2vmin, 1.25rem);
         font-size: 1rem;
         font-style: normal;
         font-weight: 300;
-        line-height: normal;
-        margin-top: 1.25rem;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
       }
 
       .main-app-drop-file-content-desc {
-        margin-top: .62rem;
+        max-width: 100%;
+        margin-top: clamp(.35rem, 1.2vmin, .62rem);
         font-size: 0.875rem;
         font-style: normal;
         font-weight: 300;
-        line-height: normal;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
       }
 
       &:hover {
-        transform: scale(1.05);
+        border-color: $theme-color;
+        box-shadow: 0 .25rem 1rem rgba(0, 0, 0, .08);
       }
     }
   }
@@ -496,8 +539,28 @@
 }
 
 .system-setting-tab {
+  min-width: 0;
   margin-bottom: .5rem;
-  overflow: auto;
+  overflow: hidden;
+
+  .system-setting-tab-list {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    min-width: 0;
+  }
+
+  .system-setting-tab-item {
+    min-width: 0;
+
+    .fui-Tab__content {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
 }
 
 .fui-Card {
