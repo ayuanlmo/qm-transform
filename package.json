@@ -22,19 +22,25 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "start": "pnpm run c && concurrently \"pnpm run start:webapp\" \"pnpm run start-electron-app\"",
-    "c": "tsc",
-    "start-electron-app": "pnpm run c && cross-env NODE_ENV=development electron build/main.js",
-    "prebuild": "node scripts/clean-binaries.js",
-    "build": "pnpm run prebuild && cross-env NODE_ENV=production pnpm run build:webapp && pnpm run c && pnpm run prepare-electron && electron-builder --publish never",
-    "make:msix": "pnpm run prebuild && cross-env NODE_ENV=production pnpm run build:webapp && pnpm run c && node scripts/make-msix.mjs",
+    "start": "pnpm run compile && concurrently \"pnpm run dev:webapp\" \"pnpm run dev:electron\"",
+    "dev:webapp": "cross-env PORT=8088 LMO_APP_VERSION=$npm_package_version vite",
+    "dev:electron": "cross-env NODE_ENV=development electron build/main.js",
+    "dev:update-test": "pnpm run compile && concurrently \"pnpm run dev:webapp\" \"cross-env QM_DEV_UPDATE_URL=http://127.0.0.1:8099 pnpm run dev:electron\"",
+    "compile": "tsc",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json && tsc -p tsconfig.tooling.json",
+    "lint": "eslint app.ts main.ts DevTools.ts app bin lib shared src scripts tests forge.config.mjs vite.config.mjs vitest.config.ts vitest.integration.config.ts --ext .js,.ts,.tsx,.mjs",
+    "clean:binaries": "node scripts/clean-binaries.mjs",
+    "build:webapp": "cross-env NODE_ENV=production LMO_APP_VERSION=$npm_package_version vite build",
+    "build:app": "pnpm run clean:binaries && pnpm run build:webapp && pnpm run compile",
+    "build": "pnpm run build:app && electron-builder --publish never",
+    "make:msix": "pnpm run build:app && node scripts/make-msix.mjs",
     "sign:msix": "node scripts/sign-msix.mjs",
     "make:msix-assets": "node scripts/make-msix-assets.mjs",
     "serve:updates": "node scripts/serve-updates.mjs",
-    "start:update-test": "pnpm run c && concurrently \"pnpm run start:webapp\" \"cross-env QM_DEV_UPDATE_URL=http://127.0.0.1:8099 pnpm run start-electron-app\"",
-    "prepare-electron": "node -e \"const fs=require('fs');fs.copyFileSync('build/main.js','build/electron.js');\"",
-    "start:webapp": "cross-env PORT=8088 LMO_APP_VERSION=$npm_package_version vite",
-    "build:webapp": "cross-env NODE_ENV=production LMO_APP_VERSION=$npm_package_version vite build"
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "check": "pnpm run typecheck && pnpm run lint && pnpm run test"
   },
   "build": {
     "productName": "QM-Transform",
@@ -140,13 +146,13 @@
     "ffmpeg-static": "^5.3.0",
     "ffprobe-static": "^3.1.0",
     "fluent-ffmpeg": "^2.1.3",
-    "i18next": "^24.2.3",
+    "i18next": "^26.7.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-i18next": "^15.4.1",
     "react-redux": "^9.2.0",
     "react-router-dom": "^7.4.0",
-    "systeminformation": "^5.27.1",
+    "systeminformation": "^5.33.26",
     "uuid": "^11.1.0"
   },
   "pnpm": {
@@ -161,6 +167,7 @@
     "@electron-forge/maker-msix": "^8.0.1",
     "@eslint/js": "^9.22.0",
     "@tailwindcss/postcss": "^4.3.5",
+    "@testing-library/dom": "^10.4.0",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.2.0",
     "@types/electron": "^1.6.12",
@@ -187,10 +194,12 @@
     "eslint-plugin-react": "^7.28.0",
     "eslint-plugin-react-hooks": "^4.3.0",
     "globals": "^16.0.0",
+    "jsdom": "^29.1.1",
     "sass": "^1.86.0",
     "typescript": "^5.8.2",
     "typescript-eslint": "^8.27.0",
-    "vite": "^7.3.8"
+    "vite": "^7.3.8",
+    "vitest": "^5.1.2"
   },
   "browserslist": {
     "production": [

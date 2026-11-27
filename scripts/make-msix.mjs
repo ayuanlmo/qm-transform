@@ -3,6 +3,7 @@ import {createRequire} from 'node:module';
 import {rmSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {platform} from "node:os";
+import forgeConfig from '../forge.config.mjs';
 
 // 不走 `electron-forge make`：CLI 的自检用 `pnpm config get node-linker`，而 pnpm 10 只读全局配置，
 // 看不见本项目 .npmrc 里的 hoisted，布局正确也会被判不合格。
@@ -12,7 +13,7 @@ void (async () => {
         process.exit(1);
     const require = createRequire(import.meta.url);
     const OUT_DIR = resolve('dist', 'msix');
-    const appName = require('../forge.config').packagerConfig.name;
+    const appName = forgeConfig.packagerConfig.name;
     const packagedDir = join(OUT_DIR, `${appName}-win32-x64`);
 
     try {

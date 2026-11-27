@@ -29,5 +29,10 @@
   ],
   "exclude": [
     "node_modules"
+  ],
+  "references": [
+    {
+      "path": "./tsconfig.tooling.json"
+    }
   ]
 }

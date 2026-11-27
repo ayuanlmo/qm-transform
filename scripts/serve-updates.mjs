@@ -46,7 +46,7 @@ void (() => {
         const pa = parts(a);
         const pb = parts(b);
 
-        for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+        for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
             const x = pa[i] ?? 0;
             const y = pb[i] ?? 0;
 
@@ -127,7 +127,11 @@ void (() => {
             const from = range[1] === '' ? 0 : Number(range[1]);
             const to = range[2] === '' ? body.length - 1 : Math.min(Number(range[2]), body.length - 1);
 
-            res.writeHead(206, {...head, 'Content-Range': `bytes ${from}-${to}/${body.length}`, 'Content-Length': String(to - from + 1)});
+            res.writeHead(206, {
+                ...head,
+                'Content-Range': `bytes ${from}-${to}/${body.length}`,
+                'Content-Length': String(to - from + 1)
+            });
             res.end(body.subarray(from, to + 1));
             console.log(`206 ${req.url} ${from}-${to}/${body.length}`);
 
@@ -142,6 +146,6 @@ void (() => {
     server.listen(PORT, '127.0.0.1', () => {
         console.log(`[serve:updates] 根目录 ${DIST}`);
         console.log(`[serve:updates] 监听 http://127.0.0.1:${PORT}/`);
-        console.log(`[serve:updates] 另开终端：QM_DEV_UPDATE_URL=http://127.0.0.1:${PORT} pnpm run start:update-test`);
+        console.log(`[serve:updates] 另开终端：QM_DEV_UPDATE_URL=http://127.0.0.1:${PORT} pnpm run dev:update-test`);
     });
 })();

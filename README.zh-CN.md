@@ -207,6 +207,9 @@ git clone https://github.com/ayuanlmo/QM-Transform.git
 cd QM-Transform
 pnpm install
 pnpm start          # 启动开发环境
+pnpm check          # 生产代码和测试类型检查，然后运行 Vitest
+pnpm test:watch     # 监听模式运行测试
+pnpm test:integration # 生成真实媒体并验证分段探测/拼接
 pnpm build          # 构建生产版本
 ```
 
@@ -255,7 +258,7 @@ ad-hoc 签名。下载后第一次需要用右键 → 打开绕过 Gatekeeper。
 
 ```bash
 pnpm run serve:updates        # 把 dist/ 当成 Release 目录来提供
-pnpm run start:update-test    # 开发环境启动，更新源指向 http://127.0.0.1:8099
+pnpm run dev:update-test    # 开发环境启动，更新源指向 http://127.0.0.1:8099
 ```
 
 `dist/` 里没有 `latest.yml` 时 `serve:updates` 直接拒绝启动；`latest.yml` 指着一个目录里不存在的安装包也会告警。
@@ -269,12 +272,12 @@ pnpm run make:msix
 pnpm run sign:msix
 ```
 
-`sign:msix` 会从包里读出清单的包身份，**和 `forge.config.js` 对不上就拒绝签名**（否则改身份之前构建出来的
+`sign:msix` 会从包里读出清单的包身份，**和 `forge.config.mjs` 对不上就拒绝签名**（否则改身份之前构建出来的
 旧包照样会被签好传上去），本机没有对应证书就现签一张（产出 `dist/msix/devcert.pfx`），签名后打印出
 `Add-AppxPackage` 命令，以及把 `devcert.cer` 导入 `TrustedPeople` 的那条一次性命令。
 它需要 Windows SDK 里的 `signtool`，路径可以用 `QM_SIGNTOOL` 覆盖。
 
-提交商店的包 **不签名**，由 Partner Center 代签。`forge.config.js` 里的包身份已经是商店后台保留的那一组：
+提交商店的包 **不签名**，由 Partner Center 代签。`forge.config.mjs` 里的包身份已经是商店后台保留的那一组：
 
 | 清单字段 | 值 |
 | --- | --- |
@@ -293,7 +296,7 @@ QM_MSIX_IDENTITY=<产品标识> QM_MSIX_PUBLISHER=<发布者 CN> pnpm run make:m
 
 Electron 自带 55 个 `locales/*.pak`（42MB），装的是 Chromium 自己的界面文案——右键菜单、`role` 菜单项那一类，
 和应用自己的 i18n 无关。两条打包通道都只保留应用真正提供的语言，清单写在 `package.json`
-的 `build.win.electronLanguages` 一处，`forge.config.js` 读同一份去裁 MSIX：
+的 `build.win.electronLanguages` 一处，`forge.config.mjs` 读同一份去裁 MSIX：
 
 ```bash
 pnpm run make:msix   # [forge] locales: removed 46, kept en-US, de, fi, fr, ja, ko, ru, zh-CN, zh-TW

@@ -117,7 +117,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
 
-      # prebuild 按 process.arch 删不匹配的 ffprobe，runner 是 x64 就会把它装进 arm64 包
+      # clean:binaries 按 process.arch 删不匹配的 ffprobe，runner 是 x64 就会把它装进 arm64 包
       - name: runner 必须是 arm64
         run: |
           ARCH="$(node -p "process.arch")"

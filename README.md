@@ -209,6 +209,9 @@ git clone https://github.com/ayuanlmo/QM-Transform.git
 cd QM-Transform
 pnpm install
 pnpm start          # Start development
+pnpm check          # Type-check production code and tests, then run Vitest
+pnpm test:watch     # Run tests in watch mode
+pnpm test:integration # Generate real media and verify segment probe/merge
 pnpm build          # Build for production
 ```
 
@@ -265,7 +268,7 @@ right-click → Open the first time.
 
 ```bash
 pnpm run serve:updates        # serve dist/ as if it were the release
-pnpm run start:update-test    # dev app, update source = http://127.0.0.1:8099
+pnpm run dev:update-test    # dev app, update source = http://127.0.0.1:8099
 ```
 
 `serve:updates` refuses to start when `dist/` has no `latest.yml`, and warns when that file names an installer
@@ -281,12 +284,12 @@ pnpm run sign:msix
 ```
 
 `sign:msix` reads the package identity out of the manifest, refuses to sign a package whose `Name`/`Publisher`
-differ from `forge.config.js` (an artifact built before the identity was fixed would otherwise get signed and
+differ from `forge.config.mjs` (an artifact built before the identity was fixed would otherwise get signed and
 uploaded anyway), creates a matching development certificate if you don't have one (`dist/msix/devcert.pfx`),
 signs the package, and prints the `Add-AppxPackage` command plus the one-time command to put `devcert.cer` into
 `TrustedPeople`. It needs `signtool` from the Windows SDK (`QM_SIGNTOOL` overrides where it is looked for).
 
-A package for Store submission stays **unsigned** — Partner Center signs it. The identity in `forge.config.js`
+A package for Store submission stays **unsigned** — Partner Center signs it. The identity in `forge.config.mjs`
 is already the one reserved in the Store dashboard:
 
 | Manifest field | Value |
@@ -306,7 +309,7 @@ QM_MSIX_IDENTITY=<product identity> QM_MSIX_PUBLISHER=<publisher CN> pnpm run ma
 
 Chromium ships ~55 `locales/*.pak` files (42 MB) holding its own UI strings — context menus, role-based menu
 items, and similar. They are unrelated to the app's own i18n, so both packaging channels keep only the languages
-the app actually offers, listed once in `package.json` (`build.win.electronLanguages`), which `forge.config.js`
+the app actually offers, listed once in `package.json` (`build.win.electronLanguages`), which `forge.config.mjs`
 reads for the MSIX channel:
 
 ```bash

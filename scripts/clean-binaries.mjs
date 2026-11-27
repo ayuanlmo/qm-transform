@@ -1,10 +1,12 @@
-const {existsSync, readdirSync, statSync, accessSync, rmSync, constants} = require('fs');
-const {join} = require('path');
+import {accessSync, constants, existsSync, readdirSync, rmSync, statSync} from 'node:fs';
+import {dirname, join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 const {platform, arch} = process;
 
 const packages = ['ffprobe-static'];
-const nodeModulesPath = join(__dirname, '..', 'node_modules');
+const projectRoot = dirname(fileURLToPath(import.meta.url));
+const nodeModulesPath = join(projectRoot, '..', 'node_modules');
 
 const removeDir = (dir) => {
     try {

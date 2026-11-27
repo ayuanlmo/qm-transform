@@ -1,9 +1,7 @@
 import {spawnSync} from 'node:child_process';
-import {createRequire} from 'node:module';
 import {existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
-
-const require = createRequire(import.meta.url);
+import forgeConfig from '../forge.config.mjs';
 
 // 本机自签，让 .msix 能直接 Add-AppxPackage；商店提交用的包不签名。
 // 证书身份不写死，从包里的 AppxManifest.xml 读出来反推。
@@ -106,13 +104,13 @@ if (!identity || !publisher) {
     process.exit(1);
 }
 
-// 身份和 forge.config.js 对不上说明手里是旧身份构建的包：本机自签照样验通，Partner Center 按 Name/Publisher 拒收
-const manifestVars = require('../forge.config.js').makers
+// 身份和 forge.config.mjs 对不上说明手里是旧身份构建的包：本机自签照样验通，Partner Center 按 Name/Publisher 拒收
+const manifestVars = forgeConfig.makers
     .find((maker) => maker.name === '@electron-forge/maker-msix')?.config?.manifestVariables ?? {};
 const expectPublisher = (manifestVars.publisher ?? '').replace(/^CN=/, '');
 
 if (identity !== manifestVars.packageIdentity || publisher.replace(/^CN=/, '') !== expectPublisher) {
-    console.error('[sign:msix] 包身份和 forge.config.js 对不上：');
+    console.error('[sign:msix] 包身份和 forge.config.mjs 对不上：');
     console.error(`  包里     Name=${identity}  Publisher=${publisher}`);
     console.error(`  配置里   Name=${manifestVars.packageIdentity}  Publisher=${manifestVars.publisher}`);
     console.error('[sign:msix] 用当前配置重新 pnpm run make:msix，别拿旧包签名。');

@@ -1,5 +1,11 @@
-const fs = require('fs');
-const path = require('path');
+import fs from 'node:fs';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+
+const require = createRequire(import.meta.url);
+const projectRoot = path.dirname(fileURLToPath(import.meta.url));
+const packageJson = require('./package.json');
 
 /**
  * Electron Forge 配置 —— 只负责 MSIX 这一个产物，交 Microsoft Store 分发。
@@ -64,7 +70,7 @@ const IGNORED_NODE_MODULES_ENTRIES = new Set(['.pnpm', '.cache', '.bin', '.packa
 // 打包暂存目录。默认放在 out/ 的同卷兄弟目录：packager 收尾是 rename(staging -> out/xxx)，
 // 跨卷时 rename 报 EXDEV，它退化成"逐个复制 + 删除目标"，几百 MB 的 app.asar 一走这条路，
 // 杀软还握着上一轮的文件就当场 EBUSY。同卷就是一次 rename，不复制也不删。
-const PACKAGER_STAGING_DIR = process.env.QM_PACKAGER_TMPDIR ?? path.resolve(__dirname, '..', 'qm-msix-staging');
+const PACKAGER_STAGING_DIR = process.env.QM_PACKAGER_TMPDIR ?? path.resolve(projectRoot, '..', 'qm-msix-staging');
 
 /**
  * Chromium 自带的界面字符串（locales/*.pak）和应用自己的 i18n 是两回事：它只覆盖右键菜单、
@@ -74,11 +80,10 @@ const PACKAGER_STAGING_DIR = process.env.QM_PACKAGER_TMPDIR ?? path.resolve(__di
  * 商店清单与此无关——AppxManifest 只声明 <Resource Language="en-US" />，Store 一览要填的
  * 语言由后台的列表设置决定，不会因为多塞了 46 个 pak 就多要求一种语言。
  */
-const SUPPORTED_CHROMIUM_LOCALES = new Set(
-    ['en-US', ...(require('./package.json').build.win.electronLanguages ?? [])]
-);
+const electronLanguages = packageJson.build.win.electronLanguages ?? [];
+const SUPPORTED_CHROMIUM_LOCALES = new Set(['en-US', ...electronLanguages]);
 
-module.exports = {
+export default {
     hooks: {
         // packager 的 ignore 只过滤应用自己的文件，Electron 解压出来的 locales 不在它管辖范围内，
         // 所以剔除放在打包收尾：此时 outputPaths 就是最终产物目录，改完 maker 直接拿它封装。
@@ -102,7 +107,7 @@ module.exports = {
     packagerConfig: {
         name: APP_NAME,
         tmpdir: PACKAGER_STAGING_DIR,
-        appVersion: require('./package.json').version,
+        appVersion: packageJson.version,
         icon: path.resolve('public/favicon.ico'),
         asar: {
             // 这两个包在运行时是被直接 spawn 的二进制，留在 asar 里 spawn 不了；
@@ -144,7 +149,7 @@ module.exports = {
                 // 默认文件名就是 maker 自己的 <包目录名>-<版本>。留一个环境变量口子是因为上一轮的
                 // 产物可能被编辑器独占而删不掉，maker 的 move 遇到同名目标直接失败——那种情况下
                 // scripts/make-msix.mjs 换成带时间戳的名字，保证这一轮仍然出得来（见该脚本）。
-                outputFileName: () => process.env.QM_MSIX_OUTPUT_BASE_NAME ?? `${APP_NAME}-win32-x64-${require('./package.json').version}`,
+                outputFileName: () => process.env.QM_MSIX_OUTPUT_BASE_NAME ?? `${APP_NAME}-win32-x64-${packageJson.version}`,
                 manifestVariables: {
                     packageIdentity: MSIX_IDENTITY,
                     publisher: MSIX_PUBLISHER,
