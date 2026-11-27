@@ -122,7 +122,7 @@ const spawnOnce = (bin: string, args: string[]): Promise<{code: number | null; s
             return;
         }
 
-        let proc: ChildProcess;
+        let proc: ChildProcess | null = null;
 
         try {
             proc = spawn(bin, args, {windowsHide: true});
@@ -207,6 +207,9 @@ export const probeDurationSeconds = async (file: string): Promise<number> => {
  * 不要随手加 -movflags：非 mov 系封装会因未知封装选项直接报错。
  * **/
 export const mergeSegment = async (prefixPath: string, partPath: string, outputPath: string): Promise<void> => {
+    if (!existsSync(prefixPath) || !existsSync(partPath))
+        throw new Error('Cannot merge missing media segments.');
+
     const listPath: string = path.resolve(appTempDir, `${v4()}.concat.txt`);
     const tmpPath: string = `${outputPath.replace(path.extname(outputPath), "")}.qmmerge${path.extname(outputPath)}`;
     const quote = (f: string): string => f.replace(/\\/g, "/").replace(/'/g, "'\\''");

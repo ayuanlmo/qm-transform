@@ -198,8 +198,8 @@ class Media {
         const random: string = v4().split('-')[0];
 
         let res: string = rule
-            .replace(/{name}/g, time)
-            .replace(/{time}/g, baseName)
+            .replace(/{name}/g, baseName)
+            .replace(/{time}/g, time)
             .replace(/{ext}/g, ext)
             .replace(/{random}/g, random);
 
