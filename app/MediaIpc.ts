@@ -5,7 +5,7 @@ import Logger from "../lib/Logger";
 import {basename} from "path";
 import Media from "../bin/Media";
 import Player from "./MediaPlayerIpc";
-import {pathToFileURL} from "node:url";
+import {toAppTempFileURL} from "../bin/AppTempFileProtocol";
 
 interface IGetMediaInfo {
     id: string;
@@ -58,7 +58,7 @@ export class MediaIpcMainHandles {
                         : '';
 
                 medias.push({
-                    cover: cover ? pathToFileURL(cover).href : '',
+                    cover: cover ? toAppTempFileURL(cover) : '',
                     id,
                     baseName,
                     fullPath,

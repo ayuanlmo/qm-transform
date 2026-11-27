@@ -9,6 +9,7 @@ import AppUpdate from "./bin/AppUpdate";
 import {isStorePackaged} from "./bin/PackageEnv";
 import taskManager from "./bin/TaskManager";
 import Extensions from "./DevTools";
+import {registerAppTempFileProtocol} from "./bin/AppTempFileProtocol";
 
 const __DEV_MODEL: boolean = !app.isPackaged;
 
@@ -28,6 +29,7 @@ class MainApp {
         if (!app.requestSingleInstanceLock())
             app.exit();
 
+        registerAppTempFileProtocol();
         app.on('ready', this.appReady);
 
         // 退出不等于 ffmpeg 结束。孤儿进程会继续占用输出文件，Windows 上还会让目录无法删除。
@@ -68,7 +70,7 @@ class MainApp {
                 autoHideMenuBar: platform() === 'linux',
                 webPreferences: {
                     nodeIntegration: true,
-                    webSecurity: false,
+                    webSecurity: true,
                     contextIsolation: false
                 }
             });
