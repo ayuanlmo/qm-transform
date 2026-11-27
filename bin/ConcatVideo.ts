@@ -7,6 +7,7 @@ import Media from './Media';
 import taskManager from './TaskManager';
 import {discardEmptyOutput, isEmptyOutput, resolveConcatEncoder} from './TransformVideo';
 import Logger from '../lib/Logger';
+import {getConcatOutputContainer} from './MediaTypes';
 
 export interface IConcatOptions {
     optFormat: string;
@@ -20,13 +21,6 @@ export interface IConcatPayload {
     items: IMediaInfo[];
     options: IConcatOptions;
 }
-
-const getOutputExt = (optFormat: string): string => {
-    const lower = (optFormat || 'mp4').toLowerCase();
-    const known = ['mp4', 'mkv', 'mov', 'webm', 'ts', 'avi', 'flv', 'wmv'];
-
-    return known.includes(lower) ? lower : 'mp4';
-};
 
 class ConcatVideo {
     public static async concat(payload: IConcatPayload, ctx: IpcMainEvent): Promise<void> {
@@ -44,7 +38,7 @@ class ConcatVideo {
         }
 
         const appConf = getLocalConfigAsMain();
-        const outputExt = getOutputExt(options.optFormat);
+        const outputExt = getConcatOutputContainer(options.optFormat);
         const fullPaths = items.map((i): string => i.fullPath);
         const outputBaseName = Media.getConcatOutputMediaFileName(fullPaths, outputExt);
         const confOutputPath = appConf?.output?.outputPath?.trim();

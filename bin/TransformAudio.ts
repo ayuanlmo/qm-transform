@@ -6,7 +6,7 @@ import Media from "./Media";
 import {getLocalConfigAsMain} from "./Conf";
 import taskManager from "./TaskManager";
 import {IResumeSegment, toSeconds} from "./TaskSegments";
-import {AUDIO_CODEC_ALIAS} from "./TransformVideo";
+import {getOutputContainer, resolveAudioEncoding} from "./MediaTypes";
 import Logger from "../lib/Logger";
 
 class TransformAudio {
@@ -26,27 +26,10 @@ class TransformAudio {
         let outputExt: string = extName.replace('.', '').toLowerCase();
 
         if (media.optFormat) {
-            const lowerOpt: string = media.optFormat.toLowerCase();
-            const knownContainers: string[] = [
-                'mp3', 'aac', 'm4a', 'wav', 'flac', 'ogg', 'opus'
-            ];
+            const container: string | undefined = getOutputContainer(media.optFormat, 'audio');
 
-            if (knownContainers.includes(lowerOpt)) {
-                outputExt = lowerOpt;
-            } else if (lowerOpt.includes('mp3'))
-                outputExt = 'mp3';
-            else if (lowerOpt.includes('m4a'))
-                outputExt = 'm4a';
-            else if (lowerOpt.includes('wav'))
-                outputExt = 'wav';
-            else if (lowerOpt.includes('aac'))
-                outputExt = 'aac';
-            else if (lowerOpt.includes('ogg'))
-                outputExt = 'ogg';
-            else if (lowerOpt.includes('flac'))
-                outputExt = 'flac';
-            else if (lowerOpt.includes('opus'))
-                outputExt = 'opus';
+            if (container)
+                outputExt = container;
         }
 
         let outputPath: string = Media.buildOutputPath(outputDir, outputBaseName, outputExt);
@@ -184,61 +167,25 @@ class TransformAudio {
         ffmpegCommand: FfmpegCommand,
         media: IMediaInfo
     ): void {
-        // 推断目标容器
+        // 推断目标容器，并按注册表中的容器策略归一化编码器和默认码率
         const container: string = (media.optFormat || path.extname(media.fullPath).replace('.', '')).toLowerCase();
-
-        // 拆出用户传入的参数，后续按容器补默认值 / 做兼容处理
-        let codec: string | undefined = media.audioParams?.codec;
-        let bitrate: string | undefined = media.audioParams?.bitrate;
+        const encoding: { codec: string; bitrate?: string } = resolveAudioEncoding(
+            container,
+            media.audioParams?.codec,
+            media.audioParams?.bitrate,
+            'audio'
+        );
+        const codec: string = encoding.codec;
+        const bitrate: string | undefined = encoding.bitrate;
         const sampleRate: number | undefined = media.audioParams?.sampleRate;
         let channels: number | undefined = media.audioParams?.channels;
-
-        // 按容器限制可用的音频编码器，并设置合理默认值
-        // 注意：前端传的是"格式名"（mp3 / opus / vorbis），ffmpeg 的编码器名是 libmp3lame / libopus / libvorbis，
-        // 直接把格式名塞给 audioCodec 会得到 "Audio codec mp3 is not available"，所以这里一律归一成编码器名。
-        switch (container) {
-            case 'mp3':
-                codec = 'libmp3lame';
-                if (!bitrate)
-                    bitrate = '192k';
-                break;
-            case 'm4a':
-            case 'aac':
-                if (!['aac', 'libfdk_aac'].includes(codec ?? '')) {
-                    codec = 'aac';
-                }
-                if (!bitrate)
-                    bitrate = '192k';
-                break;
-            case 'ogg':
-                codec = ['opus', 'libopus'].includes(codec ?? '') ? 'libopus' : 'libvorbis';
-                if (!bitrate)
-                    bitrate = '160k';
-                break;
-            case 'flac':
-                codec = 'flac';
-                break;
-            case 'opus':
-                codec = 'libopus';
-                if (!bitrate)
-                    bitrate = '128k';
-                break;
-            case 'wav':
-                codec = 'pcm_s16le';
-                break;
-            default:
-                if (!codec)
-                    codec = 'aac';
-                if (!bitrate)
-                    bitrate = '192k';
-        }
 
         if (!channels)
             channels = 2;
 
         // 实际写入 FFmpeg 参数
         if (codec)
-            ffmpegCommand.audioCodec(AUDIO_CODEC_ALIAS[codec] ?? codec);
+            ffmpegCommand.audioCodec(codec);
         if (bitrate)
             ffmpegCommand.audioBitrate(bitrate);
         if (sampleRate)

@@ -93,6 +93,9 @@ describe('Media.mediaFormat', () => {
         ))).toBe('mov');
         expect(Media.mediaFormat(probe([], {format_name: 'matroska,webm'}))).toBe('mkv');
         expect(Media.mediaFormat(probe([], {format_name: 'mpegts'}))).toBe('ts');
+        expect(Media.mediaFormat(probe([
+            {codec_type: 'video', codec_name: 'theora', codec_long_name: 'Theora'}
+        ], {format_name: 'ogg'}))).toBe('ogv');
     });
 
     it('falls back to recognized video and audio codec names', () => {
@@ -102,6 +105,24 @@ describe('Media.mediaFormat', () => {
         expect(Media.mediaFormat(probe([
             {codec_type: 'audio', codec_name: 'mp3', codec_long_name: 'MP3 (MPEG audio layer 3)'}
         ]))).toBe('mp3');
+    });
+
+    it('prefers stable codec_name values and accepts current codec_long_name text', () => {
+        expect(Media.mediaFormat(probe([
+            {codec_type: 'video', codec_name: 'hevc', codec_long_name: 'H.265 / HEVC (High Efficiency Video Coding)'}
+        ]))).toBe('mp4');
+        expect(Media.mediaFormat(probe([
+            {codec_type: 'video', codec_name: 'vp8', codec_long_name: 'On2 VP8'}
+        ]))).toBe('webm');
+        expect(Media.mediaFormat(probe([
+            {codec_type: 'audio', codec_name: 'alac', codec_long_name: 'Apple Lossless Audio Codec'}
+        ]))).toBe('m4a');
+    });
+
+    it('continues to the filename fallback when a codec has no reliable container mapping', () => {
+        expect(Media.mediaFormat(probe([
+            {codec_type: 'video', codec_name: 'rawvideo', codec_long_name: 'raw video'}
+        ], {filename: '/out/capture.AVI'}))).toBe('avi');
     });
 
     it('uses a known filename extension when container and codec are unavailable', () => {

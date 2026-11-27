@@ -1,7 +1,8 @@
-import {BrowserWindow, dialog, ipcMain, IpcMainEvent, OpenDialogReturnValue, shell} from "electron";
+import {BrowserWindow, dialog, FileFilter, ipcMain, IpcMainEvent, OpenDialogReturnValue, shell} from "electron";
 import {platform} from "node:os";
 import Logger from "electron-log/main";
 import path from "path";
+import {commonMediaFormats} from "../bin/MediaTypes";
 
 /**
  * @class AppDirectoryDialogIpc
@@ -46,10 +47,9 @@ class AppDirectoryDialogIpc {
     }
 
     private showDirectoryDialog(window: BrowserWindow, event: IpcMainEvent, evtName: string): void {
-        const f = [];
+        const f: FileFilter[] = [];
         const selectMediaPlayerFile = evtName.includes('select-media-player');
         const selectMediaFiles = evtName.includes('select-media-file');
-        const mediaFileExtensions = ['mp4', 'mkv', 'avi', 'wmv', 'flv', 'mov', 'mpg', 'mpeg', 'rm', 'rmvb', 'vob', 'webm', 'mkv', 'm4v', '3gp', '3g2', 'ts', 'mts', 'm2ts', 'm4s', 'm4p', 'm4b', 'm4r', 'mp3', 'wav', 'wma', 'aac', 'flac', 'ogg', 'oga', 'ogv', 'ogx', 'opus', 'wav'];
 
         if (selectMediaPlayerFile) {
             switch (this.sysPlatform) {
@@ -61,7 +61,7 @@ class AppDirectoryDialogIpc {
                     break;
             }
         } else if (selectMediaFiles)
-            f.push({name: 'Executable Files', extensions: [...mediaFileExtensions]});
+            f.push({name: 'Media Files', extensions: [...commonMediaFormats]});
         else
             f.push({name: 'All Files', extensions: ['*']});
 

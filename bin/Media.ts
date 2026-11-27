@@ -3,42 +3,7 @@ import path from "path";
 import {existsSync} from "node:fs";
 import {v4} from "uuid";
 import {getLocalConfigAsMain} from "./Conf";
-
-export const audioTrackVideoTypes = ['mjpeg', 'png'];
-export const commonFormats = [
-    'mp4', 'mkv', 'avi', 'wmv', 'flv', 'mov', 'mpg', 'mpeg', 'rm', 'rmvb',
-    'vob', 'webm', 'm4v', '3gp', '3g2', 'ts', 'mts', 'm2ts', 'm4s', 'm4p',
-    'm4b', 'm4r', 'mp3', 'wav', 'wma', 'aac', 'flac', 'ogg', 'oga', 'ogv',
-    'ogx', 'opus'
-];
-export const mediaFormatsMap: { video: Map<string, string>; audio: Map<string, string>; } = {
-    video: new Map<string, string>([
-        ['h.264 / avc / mpeg-4 avc / mpeg-4 part 10', 'mp4'],
-        ['hevc / h.265', 'mp4'],
-        ['on2 vp9', 'webm'],
-        ['quicktime / mov', 'mov'],
-        ['windows media video v8', 'wmv'],
-        ['mpeg program stream', 'mpg'],
-        ['raw mpeg', 'mpeg'],
-        ['dvd compatible mpeg', 'vob'],
-        ['mpeg transport stream', 'ts'],
-        ['panasonic p2 mxfs', 'mts'],
-        ['blu-ray m2ts', 'm2ts'],
-        ['fragmented mp4', 'm4s'],
-        ['m4v apple ios video', 'm4v'],
-        ['3gpp', '3gp'],
-        ['3gpp2', '3g2']
-    ]),
-    audio: new Map<string, string>([
-        ['aac (advanced audio coding)', 'aac'],
-        ['mp3 (mpeg audio layer 3)', 'mp3'],
-        ['pcm signed 16-bit little-endian', 'wav'],
-        ['windows media audio v9', 'wma'],
-        ['flac, free lossless audio codec', 'flac'],
-        ['ogg vorbis', 'ogg'],
-        ['opus', 'opus']
-    ])
-};
+import {audioTrackVideoTypes, commonMediaFormats, resolveCodecFormat, resolveProbeContainer} from "./MediaTypes";
 
 /**
  * @class Media
@@ -110,61 +75,36 @@ class Media {
      * @description 媒体文件格式
      * **/
     public static mediaFormat(target: FfprobeData): string {
-        // 优先使用 ffprobe 的容器格式（format_name）
+        // 优先使用 ffprobe 的容器格式（format_name），并按真实媒体种类隔离 Ogg 等同名容器。
         const formatNameRaw: string = (target.format?.format_name ?? '').toLowerCase();
+        const kind: 'video' | 'audio' | undefined = Media.targetIs(target, 'video')
+            ? 'video'
+            : Media.targetIs(target, 'audio') ? 'audio' : undefined;
 
         if (formatNameRaw) {
-            const formatTokens: string[] = formatNameRaw.split(',');
-            const formatNameMap: Record<string, string> = {
-                mpegts: 'ts',
-                mov: 'mov',
-                mp4: 'mp4',
-                m4v: 'm4v',
-                m4a: 'm4a',
-                m4b: 'm4b',
-                m4r: 'm4r',
-                '3gp': '3gp',
-                '3g2': '3g2',
-                matroska: 'mkv',
-                webm: 'webm',
-                avi: 'avi',
-                flv: 'flv',
-                asf: 'wmv',
-                mpeg: 'mpg',
-                ogg: 'ogg',
-                ogv: 'ogv',
-                ogx: 'ogx',
-                mp3: 'mp3',
-                flac: 'flac',
-                wav: 'wav',
-                wma: 'wma',
-                aac: 'aac',
-                opus: 'opus'
-            };
+            const container: string | undefined = resolveProbeContainer(formatNameRaw, kind);
 
-            for (const token of formatTokens) {
-                const mapped: string | undefined = formatNameMap[token];
-
-                if (mapped && commonFormats.includes(mapped))
-                    return mapped;
-            }
+            if (container)
+                return container;
         }
 
-        // 识别不到再根据流信息 + codec_long_name 映射（老逻辑）
+        // 识别不到再根据流信息 + 编码名称映射；无法可靠判断时继续尝试文件后缀。
         if (Media.targetIs(target, 'video'))
             for (const stream of target.streams) {
                 if (stream.codec_type === 'video' && !audioTrackVideoTypes.includes(stream.codec_name ?? '')) {
-                    const codecName = (stream.codec_long_name ?? '').toLowerCase();
+                    const container: string | undefined = resolveCodecFormat('video', stream.codec_name, stream.codec_long_name);
 
-                    return mediaFormatsMap.video.get(codecName) ?? 'unknown';
+                    if (container)
+                        return container;
                 }
             }
         else if (Media.targetIs(target, 'audio'))
             for (const stream of target.streams) {
                 if (stream.codec_type === 'audio') {
-                    const codecName = (stream.codec_long_name ?? '').toLowerCase();
+                    const container: string | undefined = resolveCodecFormat('audio', stream.codec_name, stream.codec_long_name);
 
-                    return mediaFormatsMap.audio.get(codecName) ?? 'unknown';
+                    if (container)
+                        return container;
                 }
             }
 
@@ -174,7 +114,7 @@ class Media {
         if (filename) {
             const ext: string = path.extname(filename).replace('.', '').toLowerCase();
 
-            if (ext && commonFormats.includes(ext))
+            if (ext && commonMediaFormats.includes(ext))
                 return ext;
         }
 
