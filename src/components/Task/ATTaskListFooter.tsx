@@ -16,7 +16,7 @@ import {
 } from "../../store/ATTStore";
 import {sendIpcMessage} from "../../bin/IPC";
 import {useMainEventListener} from "../../bin/Hooks";
-import {audioFormatType, IFormatType} from "../../const/formatType";
+import {audioCodecOptions, audioFormatType, IFormatType} from "../../const/formatType";
 
 const ATTaskListFooter: React.FC = (): React.JSX.Element => {
     const {t} = useTranslation();
@@ -198,16 +198,9 @@ const ATTaskListFooter: React.FC = (): React.JSX.Element => {
             allowedCodecValues = currentFormat?.supportedCodecs;
         }
 
-        const allCodecs = [
-            {value: 'aac', label: 'AAC'},
-            {value: 'mp3', label: 'MP3'},
-            {value: 'flac', label: 'FLAC'},
-            {value: 'opus', label: 'OPUS'}
-        ];
-
         const options = allowedCodecValues
-            ? allCodecs.filter((item): boolean => allowedCodecValues?.includes(item.value) ?? false)
-            : allCodecs;
+            ? audioCodecOptions.filter((item): boolean => allowedCodecValues?.includes(item.value) ?? false)
+            : audioCodecOptions;
 
         // 如果当前编码器不在支持列表中，使用第一个支持的
         const currentCodecValue = batchCodec && options.some((opt): boolean => opt.value === batchCodec)

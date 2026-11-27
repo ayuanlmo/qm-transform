@@ -5,7 +5,7 @@ import {Select} from "@fluentui/react-components";
 import {useTranslation} from "react-i18next";
 import {useDispatch, useSelector} from "react-redux";
 import {RootState} from "../../store";
-import {codecOptions, getAvailableResolutions} from "../VT/const";
+import {getAvailableResolutions} from "../VT/const";
 import type {IVTBatchState} from "../../store/VTTStore";
 import {
     updateCurrentVTTaskItem,
@@ -17,7 +17,7 @@ import {
 } from "../../store/VTTStore";
 import {sendIpcMessage} from "../../bin/IPC";
 import {useMainEventListener} from "../../bin/Hooks";
-import {IFormatType, videoFormatType} from "../../const/formatType";
+import {IFormatType, videoCodecOptions, videoFormatType} from "../../const/formatType";
 
 const VTTaskListFooter: React.FC = (): React.JSX.Element => {
     const {t} = useTranslation();
@@ -196,8 +196,8 @@ const VTTaskListFooter: React.FC = (): React.JSX.Element => {
         }
 
         const options = allowedCodecValues
-            ? codecOptions.filter((item) => allowedCodecValues?.includes(item.value))
-            : codecOptions;
+            ? videoCodecOptions.filter((item) => allowedCodecValues?.includes(item.value))
+            : videoCodecOptions;
 
         return (
             <Select
@@ -221,7 +221,7 @@ const VTTaskListFooter: React.FC = (): React.JSX.Element => {
                 }
             </Select>
         );
-    }, [batchCodec, batchFormat, hasTask, t]);
+    }, [batchCodec, batchFormat, hasTask, t, videoCodecOptions]);
 
     // 计算批量分辨率选项（取所有任务中的最小分辨率作为上限）
     const batchResolutionOptions = useMemo(() => {

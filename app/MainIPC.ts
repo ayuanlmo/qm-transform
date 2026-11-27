@@ -12,6 +12,8 @@ import Logger from "../lib/Logger";
 import {getLocalConfigAsMain} from "../bin/Conf";
 import taskManager from "../bin/TaskManager";
 import {LogLevel} from "electron-log";
+import {getMediaTypeCatalog} from "../bin/MediaTypes";
+import type {IMediaTypeCatalog} from "../shared/mediaTypes";
 
 /**
  * @class MainIpcHandles
@@ -65,6 +67,7 @@ class MainIpcHandles {
         ipcMain.on('main:on:get-app-version', (event: IpcMainEvent): void => {
             event.reply('main:on:get-app-version', packageJSON.version);
         });
+        ipcMain.handle('window:get-media-types', (): IMediaTypeCatalog => getMediaTypeCatalog());
         ipcMain.on('main:on:check-for-updates', (): void => {
             this.appUpdate?.checkForUpdates();
         });

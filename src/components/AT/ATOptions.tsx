@@ -10,7 +10,7 @@ import React, {
 import {Button, Divider, Label, Select, Text} from "@fluentui/react-components";
 import {useTranslation} from "react-i18next";
 import TaskFormats from "../Task/TaskFormats";
-import {audioFormatType, IFormatType} from "../../const/formatType";
+import {audioCodecOptions, audioFormatType, IFormatType} from "../../const/formatType";
 
 export interface IATOptionsProps {
     mediaInfo: IMediaInfo;
@@ -35,17 +35,10 @@ const ATOptions: ForwardRefExoticComponent<IATOptionsProps & React.RefAttributes
 
     // 根据格式过滤可用的编码器
     const filteredCodecOptions = React.useMemo(() => {
-        const allCodecs = [
-            {value: 'aac', label: 'AAC'},
-            {value: 'mp3', label: 'MP3'},
-            {value: 'flac', label: 'FLAC'},
-            {value: 'opus', label: 'OPUS'}
-        ];
-
         if (!currentFormat || !currentFormat.supportedCodecs)
-            return allCodecs;
+            return audioCodecOptions;
 
-        return allCodecs.filter((opt): boolean => currentFormat.supportedCodecs?.includes(opt.value) ?? false);
+        return audioCodecOptions.filter((opt): boolean => currentFormat.supportedCodecs?.includes(opt.value) ?? false);
     }, [currentFormat]);
 
     // 当前编码器值，如果不在支持列表中则使用第一个支持的

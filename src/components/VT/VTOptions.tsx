@@ -10,7 +10,6 @@ import React, {
 import {Divider, InfoLabel, Label, Select} from "@fluentui/react-components";
 import {useTranslation} from "react-i18next";
 import {
-    codecOptions,
     getAvailableResolutions,
     IResolutionOption,
     pixelFormatOptions,
@@ -19,7 +18,7 @@ import {
     videoBitrateOptions
 } from "./const";
 import TaskFormats from "../Task/TaskFormats";
-import {IFormatType, videoFormatType} from "../../const/formatType";
+import {audioCodecOptions, IFormatType, videoCodecOptions, videoFormatType} from "../../const/formatType";
 
 export interface IVTOptionsProps {
     mediaInfo: IMediaInfo;
@@ -44,8 +43,8 @@ const VTOptions: ForwardRefExoticComponent<IVTOptionsProps & React.RefAttributes
     const filteredCodecOptions = React.useMemo(
         () => {
             if (!currentFormat || !currentFormat.supportedCodecs)
-                return codecOptions;
-            return codecOptions.filter((opt): boolean | undefined => currentFormat.supportedCodecs?.includes(opt.value));
+                return videoCodecOptions;
+            return videoCodecOptions.filter((opt): boolean | undefined => currentFormat.supportedCodecs?.includes(opt.value));
         },
         [currentFormat]
     );
@@ -57,6 +56,25 @@ const VTOptions: ForwardRefExoticComponent<IVTOptionsProps & React.RefAttributes
             return mediaInfo.videoParams.codec;
         return allowedValues[0] ?? mediaInfo.videoParams.codec;
     }, [filteredCodecOptions, mediaInfo.videoParams.codec]);
+
+    const filteredAudioCodecOptions = React.useMemo(
+        (): typeof audioCodecOptions => {
+            const allowedValues: string[] | undefined = currentFormat?.supportedAudioCodecs;
+
+            return allowedValues
+                ? audioCodecOptions.filter((option): boolean => allowedValues.includes(option.value))
+                : [];
+        },
+        [currentFormat]
+    );
+
+    const currentAudioCodecValue: string | undefined = React.useMemo(() => {
+        const allowedValues: string[] = filteredAudioCodecOptions.map((option): string => option.value);
+
+        if (mediaInfo.audioParams.codec && allowedValues.includes(mediaInfo.audioParams.codec))
+            return mediaInfo.audioParams.codec;
+        return allowedValues[0];
+    }, [filteredAudioCodecOptions, mediaInfo.audioParams.codec]);
 
     // 从原始媒体信息获取原始分辨率
     const originalResolution = React.useMemo(() => {
@@ -138,11 +156,23 @@ const VTOptions: ForwardRefExoticComponent<IVTOptionsProps & React.RefAttributes
                                             nextCodec = supported[0];
                                     }
 
+                                    const supportedAudio: string[] | undefined = nextFormat?.supportedAudioCodecs;
+                                    let nextAudioCodec: string | undefined = mediaInfo.audioParams.codec;
+
+                                    if (supportedAudio && supportedAudio.length > 0 &&
+                                        (!nextAudioCodec || !supportedAudio.includes(nextAudioCodec))) {
+                                        nextAudioCodec = supportedAudio[0];
+                                    }
+
                                     changeEvent({
                                         optFormat: format.name,
                                         videoParams: {
                                             ...mediaInfo.videoParams,
                                             codec: nextCodec
+                                        },
+                                        audioParams: {
+                                            ...mediaInfo.audioParams,
+                                            codec: nextAudioCodec
                                         }
                                     });
                                 }}
@@ -328,7 +358,7 @@ const VTOptions: ForwardRefExoticComponent<IVTOptionsProps & React.RefAttributes
                             <Label>{t('mediaFile.audioCode')}</Label>
                             <Select
                                 disabled={mediaInfo.noAudio}
-                                value={mediaInfo.audioParams.codec}
+                                value={currentAudioCodecValue}
                                 onChange={(_, data): void => {
                                     changeEvent({
                                         audioParams: {
@@ -338,8 +368,11 @@ const VTOptions: ForwardRefExoticComponent<IVTOptionsProps & React.RefAttributes
                                     });
                                 }}
                             >
-                                <option label="AAC" value="aac"/>
-                                <option label="MP3" value="mp3"/>
+                                {
+                                    filteredAudioCodecOptions.map((option): React.JSX.Element =>
+                                        <option key={option.value} label={option.label} value={option.value}/>
+                                    )
+                                }
                             </Select>
                         </div>
                         <div className={'task-options-item'}>

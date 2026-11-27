@@ -16,11 +16,9 @@ import {
 } from "../../store/VideoConcatStore";
 import {sendIpcMessage} from "../../bin/IPC";
 import {useMainEventListener} from "../../bin/Hooks";
-import {codecOptions, getAvailableResolutions} from "../VT/const";
-import {IFormatType, videoFormatType} from "../../const/formatType";
+import {getAvailableResolutions} from "../VT/const";
+import {IFormatType, videoCodecOptions, videoFormatType} from "../../const/formatType";
 import {getUUID} from "../../utils";
-
-const CONCAT_CODEC_OPTIONS = codecOptions.filter((opt): boolean => ['h264', 'hevc'].includes(opt.value));
 
 const VMTaskListFooter: React.FC = (): React.JSX.Element => {
     const {t} = useTranslation();
@@ -46,14 +44,15 @@ const VMTaskListFooter: React.FC = (): React.JSX.Element => {
         }
     };
 
-    const codecSelectOptions = useMemo((): typeof CONCAT_CODEC_OPTIONS => {
+    const codecSelectOptions = useMemo((): typeof videoCodecOptions => {
+        const options = videoCodecOptions.filter((opt): boolean => ['h264', 'hevc'].includes(opt.value));
         const fmt = videoFormatType.find((f): boolean => f.name === vcOptions.optFormat);
 
         if (fmt?.supportedCodecs) {
-            return CONCAT_CODEC_OPTIONS.filter((opt): boolean => fmt.supportedCodecs!.includes(opt.value));
+            return options.filter((opt): boolean => fmt.supportedCodecs!.includes(opt.value));
         }
-        return CONCAT_CODEC_OPTIONS;
-    }, [vcOptions.optFormat]);
+        return options;
+    }, [vcOptions.optFormat, videoCodecOptions]);
 
     const resolutionOptions = useMemo((): { width: number; height: number; value: string; label: string }[] => {
         if (!hasTask || currentVcTask.length === 0) return [];

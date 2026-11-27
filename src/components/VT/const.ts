@@ -8,12 +8,6 @@ export const qualityOptions = [
     {value: 'very_low', label: 'mediaFile.quality.veryLow'}
 ];
 
-export const codecOptions = [
-    {value: 'h264', label: 'H.264 (x264)'},
-    {value: 'hevc', label: 'H.265 (x265)'},
-    {value: 'vp9', label: 'VP9 (libvpx-vp9)'}
-];
-
 export const presetOptions = [
     {value: 'ultrafast', label: 'mediaFile.preset.ultraFast'},
     {value: 'superfast', label: 'mediaFile.preset.superFast'},
