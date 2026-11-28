@@ -11,8 +11,7 @@ export const isWin32 = platform() === 'win32';
  * %USERPROFILE%\AppData\Local，所以老 exe 用户的目录一个字节都不用动。
  * 注意别改成 app.getPath：Electron 只暴露 Roaming 那一侧（appData/userData/sessionData），
  * 'localAppData' 会直接抛 "Failed to get 'localAppData' path"。
- * 渲染进程（src/conf/AppConfig.ts）按同一条规则自己算，两边共用 %LOCALAPPDATA% 这个输入，
- * 谁也不依赖谁先启动；不要用跨进程传值，主进程和渲染进程代码版本不一致时会直接崩。
+ * 主进程在启动时把这些路径通过 preload bootstrap 传给渲染进程，渲染进程不再自行计算。
  */
 const windowsLocalAppData: string = process.env.LOCALAPPDATA ?? resolve(homedir(), 'AppData', 'Local');
 

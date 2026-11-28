@@ -5,6 +5,7 @@ import WindowStatusIpc from "./WindowStatusIpc";
 import AppDirectoryDialogIpc from "./AppDirectoryDialogIpc";
 import ExternalUrlIpc from "./ExternalUrlIpc";
 import SysIpc from "./SysIpc";
+import RuntimeIpc from "./RuntimeIpc";
 import TaskIpc from "./TaskIpc";
 import AppUpdate from "../bin/AppUpdate";
 import packageJSON from "../package.json";
@@ -51,6 +52,7 @@ class MainIpcHandles {
         new AppDirectoryDialogIpc(window);
         new ExternalUrlIpc();
         new SysIpc();
+        new RuntimeIpc(window);
         new TaskIpc();
     }
 

@@ -1,5 +1,5 @@
 import type {ICodecOption, IFormatType, IMediaTypeCatalog} from "../../shared/mediaTypes";
-import ipcRenderer from "../bin/IPC";
+import {invokeIpcMessage} from "../bin/IPC";
 
 export type {IFormatType} from "../../shared/mediaTypes";
 
@@ -10,7 +10,7 @@ export let audioCodecOptions: ICodecOption[] = [];
 
 /** 格式元数据由主进程注册表提供，渲染进程不在代码里维护第二份声明。 */
 export const initializeMediaFormats = async (): Promise<void> => {
-    const catalog: IMediaTypeCatalog = await ipcRenderer.invoke('window:get-media-types') as IMediaTypeCatalog;
+    const catalog: IMediaTypeCatalog = await invokeIpcMessage<IMediaTypeCatalog>('window:get-media-types');
 
     videoFormatType = catalog.videoFormats;
     audioFormatType = catalog.audioFormats;

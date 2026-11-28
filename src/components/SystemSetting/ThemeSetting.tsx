@@ -8,10 +8,8 @@ import {useDispatch, useSelector} from "react-redux";
 import {RootState} from "../../store";
 import {Dispatch} from "@reduxjs/toolkit";
 import {language} from "../../i18n";
-import Electron from "electron";
-import Global from "../../utils/Global";
+import {qm} from "../../utils/Global";
 
-const {webFrame} = Global.requireNodeModule<typeof Electron>('electron');
 const ThemeSetting: React.FC = (): React.JSX.Element => {
     const {t, i18n} = useTranslation();
     const currentSettingConfig = useSelector((state: RootState) => state.app.currentSettingConfig);
@@ -104,7 +102,7 @@ const ThemeSetting: React.FC = (): React.JSX.Element => {
                             defaultValue={currentSettingConfig.theme.zoomFactor}
                             layout="horizontal"
                             onChange={(ev, {value}): void => {
-                                webFrame.setZoomFactor(Number(value) / 100);
+                                qm.frame.setZoomFactor(Number(value) / 100);
                                 setConfig({
                                     zoomFactor: value
                                 });

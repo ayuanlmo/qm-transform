@@ -19,10 +19,7 @@ import AppConfig from "../../conf/AppConfig";
 import {useSelector} from "react-redux";
 import {RootState} from "../../store";
 import {sendIpcMessage} from "../../bin/IPC";
-import Global from "../../utils/Global";
-import type OS from "node:os";
-
-const os = Global.requireNodeModule<typeof OS>("os");
+import {qm} from "../../utils/Global";
 
 export interface IAboutRef {
     open: () => void;
@@ -82,22 +79,22 @@ const About: ForwardRefExoticComponent<RefAttributes<IAboutRef>> = forwardRef((_
                     </p>
                     <div className="app-about-runtime">
                         <Text as="p" size={200} block>
-                            OS: {os.type()} / {os.release()}
+                            OS: {qm.system.osType} / {qm.system.osRelease}
                         </Text>
                         <Text as="p" size={200} block>
-                            Node.js: {process.versions.node}
+                            Node.js: {qm.versions.node}
                         </Text>
                         <Text as="p" size={200} block>
-                            Electron: {process.versions.electron ?? '—'}
+                            Electron: {qm.versions.electron || '—'}
                         </Text>
                         <Text as="p" size={200} block>
-                            Chromium: {process.versions.chrome ?? '—'}
+                            Chromium: {qm.versions.chrome || '—'}
                         </Text>
                         <Text as="p" size={200} block>
-                            V8: {process.versions.v8 ?? '—'}
+                            V8: {qm.versions.v8 || '—'}
                         </Text>
                         <Text as="p" size={200} block>
-                            User: {os.userInfo().username}
+                            User: {qm.system.username}
                         </Text>
                     </div>
                     <div className="app-about-update">

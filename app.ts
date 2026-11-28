@@ -1,9 +1,11 @@
 import {app, BrowserWindow, Display, globalShortcut, nativeTheme, screen, session, Size} from "electron";
 import {join} from "path";
+import {pathToFileURL} from "node:url";
 import {existsSync} from "fs";
 import Logger from "./lib/Logger";
 import {platform} from "os";
 import MainIpcHandles from "./app/MainIPC";
+import {createRuntimeBootstrap} from "./app/RuntimeIpc";
 // import AppMenu from "./lib/Menu";
 import AppUpdate from "./bin/AppUpdate";
 import {isStorePackaged} from "./bin/PackageEnv";
@@ -69,11 +71,31 @@ class MainApp {
                 titleBarStyle: platform() === 'linux' ? 'default' : 'hidden',
                 autoHideMenuBar: platform() === 'linux',
                 webPreferences: {
-                    nodeIntegration: true,
-                    webSecurity: true,
-                    contextIsolation: false
+                    preload: join(__dirname, 'app', 'Preload.js'),
+                    additionalArguments: [
+                        `--qm-runtime=${encodeURIComponent(JSON.stringify(createRuntimeBootstrap()))}`
+                    ],
+                    nodeIntegration: false,
+                    contextIsolation: true,
+                    sandbox: true,
+                    webSecurity: true
                 }
             });
+
+            const developmentOrigin = `http://localhost:${process.env.PORT || 8088}/`;
+            const productionEntry = pathToFileURL(join(__dirname, 'index.html')).href;
+
+            this.mainWindow.webContents.setWindowOpenHandler(() => ({action: 'deny'}));
+            const preventUntrustedNavigation = (event: { preventDefault: () => void }, url: string): void => {
+                const allowed = __DEV_MODEL
+                    ? url.startsWith(developmentOrigin)
+                    : url === productionEntry;
+
+                if (!allowed) event.preventDefault();
+            };
+
+            this.mainWindow.webContents.on('will-navigate', preventUntrustedNavigation);
+            this.mainWindow.webContents.on('will-redirect', preventUntrustedNavigation);
 
             // MSIX 通道由商店负责更新，electron-updater 只在官网安装包上拉起：
             // 商店容器里它下载的安装包无法自行执行，留下的只是一个必然失败的检查。

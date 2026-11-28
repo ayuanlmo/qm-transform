@@ -1,6 +1,5 @@
 import {createSlice} from '@reduxjs/toolkit';
-import DefaultSettingConfig from '../conf/DefaultSettingConfig';
-import {saveConfig} from '../conf/AppConfig';
+import {getLocalConfig, saveConfig} from '../conf/AppConfig';
 
 export interface IAppStore {
     currentSettingConfig: IDefaultSettingConfig;
@@ -8,7 +7,7 @@ export interface IAppStore {
 }
 
 const initialState: IAppStore = {
-    currentSettingConfig: {...DefaultSettingConfig},
+    currentSettingConfig: getLocalConfig(),
     appVersion: ''
 };
 
@@ -17,7 +16,9 @@ const AppStore = createSlice({
     initialState,
     reducers: {
         setCurrentSettingConfig: (state, {payload}) => {
-            saveConfig(payload);
+            void saveConfig(payload).catch((error: unknown): void => {
+                console.error('Failed to save application config:', error);
+            });
             return {
                 ...state,
                 currentSettingConfig: payload

@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../src/bin/IPC', () => ({
-    default: {invoke: mocks.invoke}
+    invokeIpcMessage: mocks.invoke
 }));
 
 const catalog: IMediaTypeCatalog = {

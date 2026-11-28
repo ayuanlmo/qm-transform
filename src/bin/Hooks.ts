@@ -1,23 +1,16 @@
-import Global from "../utils/Global";
-import type Electron from "electron";
+import {qm} from "../utils/Global";
 import {useEffect, useState} from "react";
 
 export type TMainChannelName = `${string}:${string}`;
 
-const {ipcRenderer} = Global.requireNodeModule<typeof Electron>('electron');
-
 const useMainEventListener = <T>(channel: TMainChannelName, cb: (data: T) => void): void => {
     useEffect(() => {
-        const handler = (_: any, data: T): void => {
+        const handler = (data: T): void => {
             cb(data);
         };
 
-        ipcRenderer.addListener(channel, handler);
-
-        return () => {
-            ipcRenderer.removeListener(channel, handler);
-        };
-    }, []);
+        return qm.ipc.on(channel, handler);
+    }, [channel, cb]);
 };
 
 const useTheme = (auto = false, appearance: TThemeType): TThemeType => {
@@ -41,16 +34,12 @@ const useTheme = (auto = false, appearance: TThemeType): TThemeType => {
 
     // 仅在 appearance === 'auto' 时跟随系统主题变化
     useEffect(() => {
-        const handler = (_: any, {darkMode}: { darkMode: boolean }): void => {
+        const handler = ({darkMode}: { darkMode: boolean }): void => {
             if (appearance === 'auto')
                 setTheme(darkMode ? 'dark' : 'light');
         };
 
-        ipcRenderer.addListener('os:theme-change', handler);
-
-        return () => {
-            ipcRenderer.removeListener('os:theme-change', handler);
-        };
+        return qm.ipc.on('os:theme-change', handler);
     }, [appearance]);
 
     return theme;

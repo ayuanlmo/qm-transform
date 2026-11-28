@@ -5,6 +5,7 @@
   },
   "include": [
     "tests",
+    "src/global.d.ts",
     "types/global.d.ts"
   ],
   "exclude": [

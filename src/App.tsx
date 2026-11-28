@@ -7,7 +7,8 @@ import {RootState} from "./store";
 import MainApp from "./App.main";
 import "./lib/Theme";
 import {appDarkTheme, appLightTheme} from "./lib/Theme";
-import {generateMediaFileId, getLocalPathForFile} from "./utils";
+import {generateMediaFileId} from "./utils";
+import {qm} from "./utils/Global";
 import {sendIpcMessage} from "./bin/IPC";
 import {setAppVersion, setCurrentSettingConfig} from "./store/AppStore";
 import {getLocalConfig, mergeConfig} from "./conf/AppConfig";
@@ -52,23 +53,10 @@ const App: React.FC = (): React.JSX.Element => {
         return (): void => clearTimeout(timer);
     }, [dispatch]);
 
-    useEffect(() => {
-        const handleDragOver = (e: Event): void => e.preventDefault();
-        const handleDrop = (e: any): void => {
-            e.preventDefault();
-            const files: File[] = Array.from(e.dataTransfer?.files ?? []);
-            const paths: string[] = files.map((i: File): string => getLocalPathForFile(i) as string);
-
+    useEffect(() => qm.files.onDrop((paths: string[]): void => {
+        if (paths.length > 0)
             sendIpcMessage('main:on:get-media-info', generateMediaFileId(paths));
-        };
-
-        document.body.addEventListener('dragover', handleDragOver);
-        document.body.addEventListener('drop', handleDrop);
-        return (): void => {
-            document.body.removeEventListener('dragover', handleDragOver);
-            document.body.removeEventListener('drop', handleDrop);
-        };
-    }, []);
+    }), []);
 
     // Auto-enable prevent low power mode when any task is in progress, disable when all tasks complete
     useEffect((): void => {

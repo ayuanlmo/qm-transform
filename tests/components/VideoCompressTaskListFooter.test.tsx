@@ -20,14 +20,20 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../src/bin/IPC', () => ({sendIpcMessage: mocks.sendIpcMessage}));
 vi.mock('../../src/bin/Hooks', () => ({useMainEventListener: vi.fn()}));
-vi.mock('../../src/conf/AppConfig', () => ({
-    getLocalConfig: () => ({theme: {lang: 'en'}}),
-    saveConfig: mocks.saveConfig
-}));
+vi.mock('../../src/conf/AppConfig', () => {
+    const config = {
+        theme: {lang: 'en', appearance: 'auto', navigationAppearance: 'default', zoomFactor: '100'},
+        output: {parallelTasks: 1, outputPath: '/output'},
+        player: {},
+        other: {}
+    };
+
+    return {getLocalConfig: () => config, saveConfig: mocks.saveConfig};
+});
 vi.mock('../../src/conf/DefaultSettingConfig', () => {
     const config = {
         theme: {lang: 'en', appearance: 'auto', navigationAppearance: 'default', zoomFactor: '100'},
-        output: {parallelTasks: 1},
+        output: {parallelTasks: 1, outputPath: '/output'},
         player: {},
         other: {}
     };
