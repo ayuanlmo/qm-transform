@@ -1,6 +1,11 @@
 import {ipcMain, shell} from "electron";
 import Logger from "../lib/Logger";
 
+const allowedOrigins: ReadonlySet<string> = new Set([
+    'https://github.com',
+    'https://www.zcool.com.cn'
+]);
+
 /**
  * @class ExternalUrlIpc
  * @constructor
@@ -13,9 +18,17 @@ class ExternalUrlIpc {
     }
 
     private initHandles(): void {
-        ipcMain.on('window:on:open-external-url', async (_event, {url}) => {
+        ipcMain.on('window:on:open-external-url', async (_event, payload: unknown) => {
             try {
-                await shell.openExternal(url);
+                if (!payload || typeof payload !== 'object' || !('url' in payload) || typeof payload.url !== 'string')
+                    throw new Error('Invalid URL payload');
+
+                const url = new URL(payload.url);
+
+                if (url.protocol !== 'https:' || url.username || url.password || !allowedOrigins.has(url.origin))
+                    throw new Error('Invalid URL');
+
+                await shell.openExternal(url.href);
             } catch (e) {
                 Logger.error(e);
             }
