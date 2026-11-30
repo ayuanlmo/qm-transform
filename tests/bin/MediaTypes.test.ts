@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest';
 import {
     AUDIO_CODEC_ALIAS,
-    CHECKPOINT_CONTAINERS,
     audioTrackVideoTypes,
+    CHECKPOINT_CONTAINERS,
     commonMediaFormats,
     getConcatOutputContainer,
     getMediaTypeCatalog,

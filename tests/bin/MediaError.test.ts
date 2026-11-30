@@ -1,5 +1,5 @@
-import {accessSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import type * as Fs from 'node:fs';
+import {accessSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';

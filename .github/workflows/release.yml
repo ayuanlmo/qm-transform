@@ -184,7 +184,7 @@ jobs:
 
   upload:
     name: 回填 Release
-    needs: [prepare, windows, macos, linux]
+    needs: [ prepare, windows, macos, linux ]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

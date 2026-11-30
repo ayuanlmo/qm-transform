@@ -29,7 +29,7 @@ vi.mock('../../bin/TaskSegments', () => ({
 
 type TaskManagerInstance = typeof import('../../bin/TaskManager').default;
 
-const managerRef: {current?: TaskManagerInstance} = {};
+const managerRef: { current?: TaskManagerInstance } = {};
 
 const getManager = (): TaskManagerInstance => {
     if (!managerRef.current) throw new Error('TaskManager was not initialized by beforeEach');

@@ -12,14 +12,14 @@ vi.mock('react-i18next', () => ({
     useTranslation: () => ({t: (key: string): string => key})
 }));
 vi.mock('@fluentui/react-components', () => ({
-    Divider: ({children}: {children: React.ReactNode}) => <div>{children}</div>,
-    InfoLabel: ({children}: {children: React.ReactNode}) => <div>{children}</div>,
-    Label: ({children}: {children: React.ReactNode}) => <label>{children}</label>,
+    Divider: ({children}: { children: React.ReactNode }) => <div>{children}</div>,
+    InfoLabel: ({children}: { children: React.ReactNode }) => <div>{children}</div>,
+    Label: ({children}: { children: React.ReactNode }) => <label>{children}</label>,
     Select: ({children, value, disabled, onChange}: {
         children: React.ReactNode;
         value: string | number | undefined;
         disabled?: boolean;
-        onChange: (event: React.ChangeEvent<HTMLSelectElement>, data: {value: string}) => void;
+        onChange: (event: React.ChangeEvent<HTMLSelectElement>, data: { value: string }) => void;
     }) => {
         return (
             <select
@@ -33,12 +33,12 @@ vi.mock('@fluentui/react-components', () => ({
     }
 }));
 vi.mock('../../src/components/FluentTemplates/Dialog', () => ({
-    default: ({open, surface}: {open: boolean; surface: React.ReactNode}) => open ? surface : null
+    default: ({open, surface}: { open: boolean; surface: React.ReactNode }) => open ? surface : null
 }));
 vi.mock('../../src/components/Task/TaskFormats', () => ({
     default: ({value, onChange}: {
         value: string;
-        onChange: (format: {name: string}) => void;
+        onChange: (format: { name: string }) => void;
     }) => {
         return (
             <select aria-label="Format" value={value} onChange={(event): void => onChange({name: event.target.value})}>
@@ -51,8 +51,20 @@ vi.mock('../../src/components/Task/TaskFormats', () => ({
 }));
 vi.mock('../../src/const/formatType', () => ({
     videoFormatType: [
-        {name: 'mp4', type: 'video/mp4', label: 'MP4', supportedCodecs: ['h264', 'hevc'], supportedAudioCodecs: ['aac', 'mp3']},
-        {name: 'webm', type: 'video/webm', label: 'WebM', supportedCodecs: ['vp9'], supportedAudioCodecs: ['opus', 'vorbis']},
+        {
+            name: 'mp4',
+            type: 'video/mp4',
+            label: 'MP4',
+            supportedCodecs: ['h264', 'hevc'],
+            supportedAudioCodecs: ['aac', 'mp3']
+        },
+        {
+            name: 'webm',
+            type: 'video/webm',
+            label: 'WebM',
+            supportedCodecs: ['vp9'],
+            supportedAudioCodecs: ['opus', 'vorbis']
+        },
         {name: 'wmv', type: 'video/x-ms-wmv', label: 'WMV', supportedCodecs: ['h264'], supportedAudioCodecs: ['wma']}
     ],
     videoCodecOptions: [

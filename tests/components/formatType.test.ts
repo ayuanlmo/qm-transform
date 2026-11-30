@@ -10,7 +10,13 @@ vi.mock('../../src/bin/IPC', () => ({
 }));
 
 const catalog: IMediaTypeCatalog = {
-    videoFormats: [{name: 'mp4', type: 'video/mp4', label: 'MP4', supportedCodecs: ['h264', 'hevc'], supportedAudioCodecs: ['aac', 'mp3']}],
+    videoFormats: [{
+        name: 'mp4',
+        type: 'video/mp4',
+        label: 'MP4',
+        supportedCodecs: ['h264', 'hevc'],
+        supportedAudioCodecs: ['aac', 'mp3']
+    }],
     audioFormats: [{name: 'ogg', type: 'audio/ogg', label: 'OGG', supportedCodecs: ['opus', 'vorbis']}],
     videoCodecs: [
         {value: 'h264', label: 'H.264 (x264)'},

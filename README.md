@@ -240,8 +240,8 @@ Requirements and gotchas for the MSIX channel:
 
 ### Release artifacts
 
-Publishing a Release runs `.github/workflows/release.yml`: Windows (NSIS), macOS (arm64 dmg) and Linux
-(AppImage + deb) build in parallel, and CI attaches every file to that Release verbatim. The MSIX is not part of
+Publishing a Release runs `.github/workflows/release.yml`: Windows (NSIS), macOS (arm64 dmg) and Linux (AppImage + deb)
+build in parallel, and CI attaches every file to that Release verbatim. The MSIX is not part of
 it — that channel is packaged locally and handed to Partner Center.
 
 The version comes from the Release itself: its name when the name is a plain `x.y.z`, otherwise its tag (a
@@ -292,11 +292,11 @@ signs the package, and prints the `Add-AppxPackage` command plus the one-time co
 A package for Store submission stays **unsigned** — Partner Center signs it. The identity in `forge.config.mjs`
 is already the one reserved in the Store dashboard:
 
-| Manifest field | Value |
-| --- | --- |
-| `Package/Identity/Name` | `ayuanlmo.QM-Transform` |
-| `Package/Identity/Publisher` | `CN=56A54446-5F53-4BB5-A40B-063D78E4B992` |
-| `Package/Properties/PublisherDisplayName` | `ayuanlmo` |
+| Manifest field                            | Value                                     |
+|-------------------------------------------|-------------------------------------------|
+| `Package/Identity/Name`                   | `ayuanlmo.QM-Transform`                   |
+| `Package/Identity/Publisher`              | `CN=56A54446-5F53-4BB5-A40B-063D78E4B992` |
+| `Package/Properties/PublisherDisplayName` | `ayuanlmo`                                |
 
 `Package Family Name` (`ayuanlmo.QM-Transform_k7w7p975xr2dt`) is not configured anywhere — Windows derives it
 from the name plus a hash of the publisher. Override the two identity fields only when the reserved values change:

@@ -279,11 +279,11 @@ pnpm run sign:msix
 
 提交商店的包 **不签名**，由 Partner Center 代签。`forge.config.mjs` 里的包身份已经是商店后台保留的那一组：
 
-| 清单字段 | 值 |
-| --- | --- |
-| `Package/Identity/Name` | `ayuanlmo.QM-Transform` |
-| `Package/Identity/Publisher` | `CN=56A54446-5F53-4BB5-A40B-063D78E4B992` |
-| `Package/Properties/PublisherDisplayName` | `ayuanlmo` |
+| 清单字段                                  | 值                                        |
+|-------------------------------------------|-------------------------------------------|
+| `Package/Identity/Name`                   | `ayuanlmo.QM-Transform`                   |
+| `Package/Identity/Publisher`              | `CN=56A54446-5F53-4BB5-A40B-063D78E4B992` |
+| `Package/Properties/PublisherDisplayName` | `ayuanlmo`                                |
 
 `Package Family Name`（`ayuanlmo.QM-Transform_k7w7p975xr2dt`）不在任何配置里：它由包名加发布者 DN 的哈希
 算出来。只有保留值变了才需要覆盖：
