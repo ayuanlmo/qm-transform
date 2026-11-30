@@ -1,16 +1,9 @@
 import * as React from "react";
 import {selectMediaFiles} from "../utils";
-import {useMainEventListener} from "../bin/Hooks";
 import {useTranslation} from "react-i18next";
 
 const DropFiles: React.FC = (): React.JSX.Element => {
     const {t} = useTranslation();
-
-    useMainEventListener<Array<string>>('window:on:select-media-file', (data) => {
-        data.forEach(i => {
-            console.log(i);
-        });
-    });
 
     return (
         <div className={'main-app-drop-file'}>
