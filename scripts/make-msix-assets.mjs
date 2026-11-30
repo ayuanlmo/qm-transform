@@ -1,6 +1,6 @@
-import {platform} from 'node:os';
+import {platform, tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
-import {copyFileSync, existsSync, mkdirSync, mkdtempSync} from 'node:fs';
+import {copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -32,7 +32,7 @@ void (() => {
     }
     mkdirSync(OUT_DIR, {recursive: true});
 
-    const backup = join(mkdtempSync(join(os.tmpdir(), 'qm-msix-assets-')), 'before');
+    const backup = join(mkdtempSync(join(tmpdir(), 'qm-msix-assets-')), 'before');
 
     mkdirSync(backup, {recursive: true});
     for (const base of BASENAMES) {
@@ -109,7 +109,7 @@ foreach ($base in $env:QM_ASSET_BASENAMES -split ';') {
 $src.Dispose()
 `;
 
-    const workDir = mkdtempSync(join(os.tmpdir(), 'qm-msix-assets-'));
+    const workDir = mkdtempSync(join(tmpdir(), 'qm-msix-assets-'));
     const scriptFile = join(workDir, 'render.ps1');
 
     writeFileSync(scriptFile, PS, 'utf8');
