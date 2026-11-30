@@ -8,7 +8,7 @@ import MainIpcHandles from "./app/MainIPC";
 import {createRuntimeBootstrap} from "./app/RuntimeIpc";
 // import AppMenu from "./lib/Menu";
 import AppUpdate from "./bin/AppUpdate";
-import {isStorePackaged} from "./bin/PackageEnv";
+import {isMicrosoftStorePackaged} from "./bin/PackageEnv";
 import taskManager from "./bin/TaskManager";
 import Extensions from "./DevTools";
 import {registerAppTempFileProtocol} from "./bin/AppTempFileProtocol";
@@ -99,7 +99,7 @@ class MainApp {
 
             // MSIX 通道由商店负责更新，electron-updater 只在官网安装包上拉起：
             // 商店容器里它下载的安装包无法自行执行，留下的只是一个必然失败的检查。
-            this.appUpdate = isStorePackaged() ? undefined : new AppUpdate(this.mainWindow);
+            this.appUpdate = isMicrosoftStorePackaged() ? undefined : new AppUpdate(this.mainWindow);
             new MainIpcHandles(this.mainWindow, this.appUpdate);
 
             Logger.info('launching...');
