@@ -257,11 +257,15 @@ const OutputSetting: React.FC = (): React.JSX.Element => {
                         </Label>
                         <div>
                             <Input
-                                defaultValue={`${currentSettingConfig.output.parallelTasks}`}
+                                value={`${currentSettingConfig.output.parallelTasks}`}
                                 type={'number'}
                                 onChange={(ev, {value}): void => {
+                                    const parsed: number = Number(value);
+
                                     setConfig({
-                                        parallelTasks: `${value}`
+                                        parallelTasks: Number.isFinite(parsed)
+                                            ? Math.min(5, Math.max(1, Math.round(parsed)))
+                                            : 1
                                     });
                                 }}
                                 min={1}
