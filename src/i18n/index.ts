@@ -11,7 +11,7 @@ import de from "./configs/de.json";
 import ru from "./configs/ru.json";
 import ko from "./configs/ko.json";
 import jp from "./configs/jp.json";
-import {getLocalConfig} from "../conf/AppConfig";
+import {getInitialConfig} from "../conf/AppConfig";
 
 const resources = {
     'zh-CN': {translation: zhCn},
@@ -48,7 +48,7 @@ const resources = {
     }
 };
 
-const {theme: {lang}} = getLocalConfig();
+const {theme: {lang}} = getInitialConfig();
 
 i18n
     .use(initReactI18next)

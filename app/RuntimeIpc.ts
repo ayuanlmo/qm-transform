@@ -12,14 +12,22 @@ import {
 } from 'node:fs';
 import {arch, homedir, platform, release, tmpdir, userInfo} from 'node:os';
 import {join, resolve} from 'node:path';
-import {type BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent} from 'electron';
+import {app, type BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent} from 'electron';
 import {getLocalConfigAsMain} from '../bin/Conf';
-import {appConfigDir, appHomeDir, appTempDir} from '../lib/Dir';
+import {normalizeConfig} from '../bin/DefaultConfig';
+import {appConfigDir, appHomeDir, appOutputDir, appTempDir} from '../lib/Dir';
 import Logger from '../lib/Logger';
 import type {IRuntimeBootstrap, ITempFileInfo} from '../shared/preload';
 
 const configFile: string = resolve(appConfigDir, 'Conf.t.json');
-const defaultOutputDir: string = resolve(appHomeDir, 'output');
+
+const getAppLocale = (): string => {
+    try {
+        return app?.getLocale?.() ?? 'en';
+    } catch {
+        return 'en';
+    }
+};
 
 const getUsername = (): string => {
     try {
@@ -31,7 +39,7 @@ const getUsername = (): string => {
 
 export const createRuntimeBootstrap = (): IRuntimeBootstrap => {
     try {
-        mkdirSync(defaultOutputDir, {recursive: true});
+        mkdirSync(appOutputDir, {recursive: true});
     } catch (error) {
         Logger.warn('Failed to create the default output directory:', error);
     }
@@ -51,7 +59,7 @@ export const createRuntimeBootstrap = (): IRuntimeBootstrap => {
             appHomeDir,
             configFile,
             tempDir: appTempDir,
-            outputDir: defaultOutputDir
+            outputDir: appOutputDir
         },
         versions: {
             node: process.versions.node,
@@ -59,7 +67,7 @@ export const createRuntimeBootstrap = (): IRuntimeBootstrap => {
             chrome: process.versions.chrome,
             v8: process.versions.v8
         },
-        config: getLocalConfigAsMain()
+        config: getLocalConfigAsMain(getAppLocale())
     };
 };
 
@@ -72,10 +80,16 @@ const saveConfig = (config: IDefaultSettingConfig): void => {
     if (!config || typeof config !== 'object' || Array.isArray(config))
         throw new Error('Invalid application config.');
 
+    // 保存前重新归一化，避免前端旧状态或错误类型直接落入配置文件。
+    const normalized: IDefaultSettingConfig = normalizeConfig(config, {
+        platform: platform(),
+        locale: getAppLocale(),
+        outputDir: appOutputDir
+    });
     const temporaryFile: string = `${configFile}.${randomUUID()}.tmp`;
 
     try {
-        writeFileSync(temporaryFile, JSON.stringify(config, null, 4), 'utf8');
+        writeFileSync(temporaryFile, JSON.stringify(normalized, null, 4), 'utf8');
         renameSync(temporaryFile, configFile);
     } catch (error) {
         rmSync(temporaryFile, {force: true});

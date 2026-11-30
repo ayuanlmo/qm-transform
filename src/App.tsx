@@ -10,9 +10,7 @@ import {appDarkTheme, appLightTheme} from "./lib/Theme";
 import {generateMediaFileId} from "./utils";
 import {qm} from "./utils/Global";
 import {sendIpcMessage} from "./bin/IPC";
-import {setAppVersion, setCurrentSettingConfig} from "./store/AppStore";
-import {getLocalConfig, mergeConfig} from "./conf/AppConfig";
-import {DefaultSettingConfig} from "./conf/DefaultSettingConfig";
+import {setAppVersion} from "./store/AppStore";
 
 /** Whether any task is in progress (processing or paused) */
 const hasTaskInProgressSelector = (state: RootState): boolean => {
@@ -42,16 +40,6 @@ const App: React.FC = (): React.JSX.Element => {
     useEffect((): void => {
         sendIpcMessage('main:on:get-app-version');
     }, []);
-
-    useEffect((): (() => void) => {
-        const timer = setTimeout((): void => {
-            const merged = mergeConfig(DefaultSettingConfig, getLocalConfig());
-
-            dispatch(setCurrentSettingConfig(merged));
-        }, 0);
-
-        return (): void => clearTimeout(timer);
-    }, [dispatch]);
 
     useEffect(() => qm.files.onDrop((paths: string[]): void => {
         if (paths.length > 0)

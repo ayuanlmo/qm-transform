@@ -5,11 +5,11 @@ import {render, screen} from '@testing-library/react';
 import {I18nextProvider, Trans} from 'react-i18next';
 import i18n from '../../src/i18n';
 
-const getLocalConfig = vi.hoisted(() => vi.fn(() => ({
+const getInitialConfig = vi.hoisted(() => vi.fn(() => ({
     theme: {lang: 'en'}
 })));
 
-vi.mock('../../src/conf/AppConfig', () => ({getLocalConfig}));
+vi.mock('../../src/conf/AppConfig', () => ({getInitialConfig}));
 
 describe('i18n Trans integration', () => {
     beforeAll(async () => {

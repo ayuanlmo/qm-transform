@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {beforeAll, describe, expect, it, vi} from 'vitest';
 import type {IQMBridge, IRuntimeBootstrap} from '../../shared/preload';
+import {testConfig} from '../fixtures/config';
 
 const mocks = vi.hoisted(() => ({
     bridge: undefined as IQMBridge | undefined,
@@ -38,7 +39,7 @@ const bootstrap: IRuntimeBootstrap = {
         tempDir: 'C:\\Temp\\QM-Transform', outputDir: 'C:\\QM-Transform\\output'
     },
     versions: {node: '22', electron: '35', chrome: '134', v8: '13'},
-    config: null
+    config: testConfig
 };
 
 beforeAll(async () => {
@@ -60,8 +61,8 @@ describe('preload bridge', () => {
         expect(bridge.paths).toEqual(bootstrap.paths);
         expect(bridge.versions).toEqual(bootstrap.versions);
         expect(bridge.uuid.create()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-        await bridge.config.save(bootstrap.config as IDefaultSettingConfig);
-        expect(mocks.invoke).toHaveBeenCalledWith('qm:config:save', null);
+        await bridge.config.save(bootstrap.config);
+        expect(mocks.invoke).toHaveBeenCalledWith('qm:config:save', testConfig);
         bridge.frame.setZoomFactor(1.25);
         expect(mocks.setZoomFactor).toHaveBeenCalledWith(1.25);
         bridge.frame.setZoomFactor(Number.NaN);

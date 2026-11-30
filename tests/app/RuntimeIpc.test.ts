@@ -2,6 +2,9 @@ import {existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync}
 import {join} from 'node:path';
 import {afterAll, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {BrowserWindow} from 'electron';
+import RuntimeIpc, {createRuntimeBootstrap} from '../../app/RuntimeIpc';
+import {normalizeConfig} from '../../bin/DefaultConfig';
+import {testConfig} from '../fixtures/config';
 
 const mocks = vi.hoisted(() => ({
     handlers: new Map<string, (...args: any[]) => any>(),
@@ -32,13 +35,16 @@ vi.mock('../../lib/Dir', async () => {
     return {
         appHomeDir: mocks.paths.appHomeDir,
         appConfigDir: mocks.paths.appConfigDir,
-        appTempDir: mocks.paths.appTempDir
+        appTempDir: mocks.paths.appTempDir,
+        appOutputDir: join(mocks.paths.appHomeDir, 'output')
     };
 });
 
-vi.mock('../../bin/Conf', () => ({getLocalConfigAsMain: () => null}));
+vi.mock('../../bin/Conf', async () => {
+    const {testConfig} = await import('../fixtures/config');
 
-import RuntimeIpc, {createRuntimeBootstrap} from '../../app/RuntimeIpc';
+    return {getLocalConfigAsMain: () => testConfig};
+});
 
 const mainFrame = {};
 const trustedWindow = {
@@ -75,6 +81,7 @@ describe('runtime IPC', () => {
             outputDir: join(mocks.paths.appHomeDir, 'output')
         });
         expect(bootstrap.system.platform).toBe(process.platform);
+        expect(bootstrap.config).toEqual(testConfig);
     });
 
     it('rejects other windows and child frames before touching the filesystem', async () => {
@@ -89,10 +96,15 @@ describe('runtime IPC', () => {
 
     it('saves config atomically through the trusted renderer', async () => {
         const config = {theme: {lang: 'zh-CN'}} as IDefaultSettingConfig;
+        const expected = normalizeConfig(config, {
+            platform: process.platform,
+            locale: 'en',
+            outputDir: join(mocks.paths.appHomeDir, 'output')
+        });
 
         await mocks.handlers.get('qm:config:save')?.(trustedEvent, config);
 
-        expect(JSON.parse(readFileSync(join(mocks.paths.appConfigDir, 'Conf.t.json'), 'utf8'))).toEqual(config);
+        expect(JSON.parse(readFileSync(join(mocks.paths.appConfigDir, 'Conf.t.json'), 'utf8'))).toEqual(expected);
         expect(readdirSync(mocks.paths.appConfigDir)).toEqual(['Conf.t.json']);
     });
 

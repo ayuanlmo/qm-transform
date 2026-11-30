@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import {cleanup} from '@testing-library/react';
 import {afterEach, vi} from 'vitest';
+import {testConfig} from './fixtures/config';
 
 if (typeof window !== 'undefined' && !window.matchMedia) {
     Object.defineProperty(window, 'matchMedia', {
@@ -39,7 +40,7 @@ if (typeof window !== 'undefined' && !window.qm) {
                 outputDir: 'C:\\Users\\test\\AppData\\Local\\QM-Transform\\output'
             },
             versions: {node: '22', electron: '35', chrome: '134', v8: '13'},
-            config: {initial: null, save: vi.fn().mockResolvedValue(undefined)},
+            config: {initial: testConfig, save: vi.fn().mockResolvedValue(undefined)},
             temp: {info: vi.fn().mockResolvedValue({size: 0, total: 0}), clear: vi.fn().mockResolvedValue(undefined)},
             frame: {setZoomFactor: vi.fn()},
             files: {onDrop: vi.fn(() => vi.fn())},

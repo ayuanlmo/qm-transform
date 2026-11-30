@@ -27,7 +27,7 @@ export interface IRuntimeBootstrap {
     system: ISystemInfo;
     paths: IRuntimePaths;
     versions: IRuntimeVersions;
-    config: IDefaultSettingConfig | null;
+    config: IDefaultSettingConfig;
 }
 
 export interface ITempFileInfo {
@@ -42,7 +42,7 @@ export interface IQMBridge {
     paths: IRuntimePaths;
     versions: IRuntimeVersions;
     config: {
-        initial: IDefaultSettingConfig | null;
+        initial: IDefaultSettingConfig;
         save: (config: IDefaultSettingConfig) => Promise<void>;
     };
     temp: {
@@ -181,7 +181,7 @@ export const parseRuntimeBootstrap = (argv: readonly string[]): IRuntimeBootstra
         if (!validStrings(bootstrap.versions, ['node', 'electron', 'chrome', 'v8']))
             throw new Error('Runtime versions are invalid.');
 
-        if (bootstrap.config !== null && (typeof bootstrap.config !== 'object' || Array.isArray(bootstrap.config)))
+        if (!bootstrap.config || typeof bootstrap.config !== 'object' || Array.isArray(bootstrap.config))
             throw new Error('Runtime config is invalid.');
 
         return bootstrap;

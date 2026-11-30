@@ -1,11 +1,11 @@
 import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import i18n, {language} from '../../src/i18n';
 
-const getLocalConfig = vi.hoisted(() => vi.fn(() => ({
+const getInitialConfig = vi.hoisted(() => vi.fn(() => ({
     theme: {lang: 'en'}
 })));
 
-vi.mock('../../src/conf/AppConfig', () => ({getLocalConfig}));
+vi.mock('../../src/conf/AppConfig', () => ({getInitialConfig}));
 
 describe('i18n configuration', () => {
     beforeAll(async () => {

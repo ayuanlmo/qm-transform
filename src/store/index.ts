@@ -1,5 +1,5 @@
 import {configureStore} from '@reduxjs/toolkit';
-import AppStore from "./AppStore";
+import AppStore, {configPersistenceMiddleware} from "./AppStore";
 import VTTStore from "./VTTStore";
 import ATTStore from "./ATTStore";
 import VideoConcatStore from "./VideoConcatStore";
@@ -12,7 +12,9 @@ const store = configureStore({
         att: ATTStore,
         videoConcat: VideoConcatStore,
         videoCompress: VideoCompressStore
-    }
+    },
+    middleware: (getDefault) =>
+        getDefault().prepend(configPersistenceMiddleware.middleware)
 });
 
 export default store;

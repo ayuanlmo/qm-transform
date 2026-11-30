@@ -22,23 +22,14 @@ vi.mock('../../src/bin/IPC', () => ({sendIpcMessage: mocks.sendIpcMessage}));
 vi.mock('../../src/bin/Hooks', () => ({useMainEventListener: vi.fn()}));
 vi.mock('../../src/conf/AppConfig', () => {
     const config = {
+        schemaVersion: 1,
         theme: {lang: 'en', appearance: 'auto', navigationAppearance: 'default', zoomFactor: '100'},
         output: {parallelTasks: 1, outputPath: '/output'},
         player: {},
         other: {}
     };
 
-    return {getLocalConfig: () => config, saveConfig: mocks.saveConfig};
-});
-vi.mock('../../src/conf/DefaultSettingConfig', () => {
-    const config = {
-        theme: {lang: 'en', appearance: 'auto', navigationAppearance: 'default', zoomFactor: '100'},
-        output: {parallelTasks: 1, outputPath: '/output'},
-        player: {},
-        other: {}
-    };
-
-    return {DefaultSettingConfig: config, default: config};
+    return {getInitialConfig: () => config, saveConfig: mocks.saveConfig};
 });
 
 const makeTask = (id: string, status: IMediaInfo['status'] = 'ready'): IMediaInfo => ({

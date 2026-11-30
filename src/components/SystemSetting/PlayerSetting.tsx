@@ -10,7 +10,7 @@ import {useMainEventListener} from "../../bin/Hooks";
 import {invokeIpcMessage, sendIpcMessage} from "../../bin/IPC";
 import YExtendTemplate from "../YExtendTemplate";
 import AppConfig from "../../conf/AppConfig";
-import {windowsMediaPlayerDefaultPath} from "../../conf/DefaultSettingConfig";
+import {windowsMediaPlayerDefaultPath} from "../../../shared/config";
 import {pathParse} from "../../utils/Global";
 import {MediaPlayerForMacOS, MediaPlayerForWindows} from "./Config";
 

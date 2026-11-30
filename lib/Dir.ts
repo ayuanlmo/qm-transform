@@ -18,12 +18,13 @@ const windowsLocalAppData: string = process.env.LOCALAPPDATA ?? resolve(homedir(
 export const appHomeDir: string = isWin32 ? join(windowsLocalAppData, 'QM-Transform') : resolve(homedir(), '.QM-Transform');
 export const appConfigDir: string = resolve(appHomeDir, 'config');
 export const appTempDir: string = resolve(tmpdir(), 'QM-Transform');
+export const appOutputDir: string = resolve(appHomeDir, 'output');
 
 // 本模块由 main.ts 第一个 import，此处的异常会在 app.whenReady() 之前终止进程，
 // 且用户只会看到"应用双击没反应"。目录不可写时降级为告警，让应用仍能启动并定位问题。
 (() => {
     'use strict';
-    [appHomeDir, appConfigDir, appTempDir].forEach((dir: string): void => {
+    [appHomeDir, appConfigDir, appTempDir, appOutputDir].forEach((dir: string): void => {
         try {
             mkdirSync(dir, {recursive: true});
         } catch (e) {

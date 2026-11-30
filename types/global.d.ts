@@ -19,6 +19,7 @@ declare global {
 
     // 设置配置项
     interface IDefaultSettingConfig {
+        schemaVersion: number; // 配置结构版本，由主进程读取/保存时补齐
         // 外观
         theme: {
             lang: string; // 语言

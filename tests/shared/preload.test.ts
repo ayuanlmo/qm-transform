@@ -1,12 +1,13 @@
 import {describe, expect, it} from 'vitest';
 import {
+    type IRuntimeBootstrap,
     isMainEventChannel,
     isRendererInvokeChannel,
     isRendererSendChannel,
     parseRuntimeBootstrap,
-    RUNTIME_BOOTSTRAP_PREFIX,
-    type IRuntimeBootstrap
+    RUNTIME_BOOTSTRAP_PREFIX
 } from '../../shared/preload';
+import {testConfig} from '../fixtures/config';
 
 const bootstrap: IRuntimeBootstrap = {
     appName: 'QM-Transform',
@@ -26,7 +27,7 @@ const bootstrap: IRuntimeBootstrap = {
         outputDir: 'C:\\Users\\tester\\AppData\\Local\\QM-Transform\\output'
     },
     versions: {node: '22.13.0', electron: '35.0.3', chrome: '134.0.6998', v8: '13.4'},
-    config: null
+    config: testConfig
 };
 
 const encode = (value: unknown): string[] => [
@@ -56,6 +57,8 @@ describe('runtime bootstrap', () => {
             .toThrow('paths are invalid');
         expect(() => parseRuntimeBootstrap(encode({...bootstrap, versions: {...bootstrap.versions, node: null}})))
             .toThrow('versions are invalid');
+        expect(() => parseRuntimeBootstrap(encode({...bootstrap, config: null})))
+            .toThrow('config is invalid');
         expect(() => parseRuntimeBootstrap(encode({...bootstrap, config: 'invalid'})))
             .toThrow('config is invalid');
     });

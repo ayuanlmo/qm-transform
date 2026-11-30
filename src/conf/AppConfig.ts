@@ -1,6 +1,4 @@
 import {qm} from "../utils/Global";
-import {DefaultSettingConfig} from "./DefaultSettingConfig";
-import {getDetectedLanguage} from "../utils/languageDetect";
 
 const AppConfig = {
     appName: 'QM-Transform',
@@ -13,31 +11,7 @@ const AppConfig = {
     authorGitHubHome: 'https://github.com/ayuanlmo/'
 } as const;
 
-export const getLocalConfig = (): IDefaultSettingConfig => {
-    const localConf: IDefaultSettingConfig = qm.config.initial ?? {
-        ...DefaultSettingConfig,
-        theme: {
-            ...DefaultSettingConfig.theme,
-            lang: getDetectedLanguage()
-        }
-    };
-
-    return mergeConfig(DefaultSettingConfig, localConf);
-};
-
-export const mergeConfig = (target: any, source: any): any => {
-    const output = {...target};
-
-    for (const key in source) {
-        if (source[key] !== null && typeof source[key] === 'object' && !Array.isArray(source[key])) {
-            output[key] = mergeConfig(output[key] || {}, source[key]);
-        } else {
-            output[key] = source[key];
-        }
-    }
-
-    return output;
-};
+export const getInitialConfig = (): IDefaultSettingConfig => qm.config.initial;
 
 export const saveConfig = (config: IDefaultSettingConfig): Promise<void> => {
     return qm.config.save(config);
