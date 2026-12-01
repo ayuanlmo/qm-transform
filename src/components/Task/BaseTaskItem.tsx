@@ -3,6 +3,7 @@ import {Button, Card, ListItem, ProgressBar, Spinner, Text, Tooltip} from "@flue
 import {LauncherSettings24Regular} from "@fluentui/react-icons";
 import YExtendTemplate from "../YExtendTemplate";
 import {formatDuration, formatFileSize} from "../../utils";
+import MediaDetails from "./MediaDetails";
 
 export interface IBaseTaskItemProps {
     data: IMediaInfo;
@@ -92,6 +93,9 @@ const BaseTaskItem: React.FC<IBaseTaskItemProps> = (props: IBaseTaskItemProps): 
                         </div>
                         <div className={'task-item-media-info-name'}>
                             {headerTags}
+                            <span style={{marginLeft: '.25rem', display: 'inline-flex'}}>
+                                <MediaDetails data={data}/>
+                            </span>
                             <Tooltip
                                 content={data.baseName}
                                 relationship="label"
