@@ -54,7 +54,7 @@
 
   .task-list {
     padding: 0 1.5rem;
-    height: calc(100vh - 12.25rem);
+    height: calc(100vh - 11.75rem);
     overflow-y: scroll;
     margin-top: 1.69rem;
 
@@ -183,7 +183,6 @@
         }
 
         .task-item-option {
-          height: 3rem;
           right: 1.88rem;
           bottom: 1.25rem;
 
@@ -193,7 +192,7 @@
 
           svg {
             position: relative;
-            margin-top: .75rem;
+            top: .4rem;
           }
 
           .task-item-option-setting {
@@ -489,6 +488,7 @@
       border-radius: 1.25rem;
       transition: border-color .2s, box-shadow .2s;
       text-align: center;
+      transform: scale(.9);
 
       .main-app-drop-file-content-icon {
         width: clamp(2.5rem, 7vmin, 3.75rem);
@@ -525,6 +525,8 @@
       &:hover {
         border-color: $theme-color;
         box-shadow: 0 .25rem 1rem rgba(0, 0, 0, .08);
+        transition: all .3s;
+        transform: scale(.95);
       }
     }
   }
@@ -532,7 +534,6 @@
   .add-media-files {
     margin-top: .69rem;
     padding: 0 1.25rem;
-    height: 2.5rem;
     justify-content: space-between;
   }
 

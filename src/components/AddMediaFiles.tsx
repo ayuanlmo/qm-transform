@@ -27,7 +27,6 @@ const AddMediaFiles: React.FC<IAddMediaFilesProps> = (
         <div className={'add-media-files app_flex_box'}>
             <Button
                 appearance={"primary"}
-                size={'large'}
                 icon={<AddSquare20Filled/>}
                 onClick={selectMediaFiles}
             >
@@ -61,7 +60,6 @@ const AddMediaFiles: React.FC<IAddMediaFilesProps> = (
             />
             <YExtendTemplate show={showClearAll}>
                 <Button
-                    size={'large'}
                     disabled={clearDisabled}
                     icon={<Delete20Filled/>}
                     onClick={
