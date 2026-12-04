@@ -1,5 +1,10 @@
 import {describe, expect, it} from 'vitest';
-import {createDefaultConfig, normalizeConfig} from '../../bin/DefaultConfig';
+import {
+    ConfigValidationError,
+    createDefaultConfig,
+    recoverConfig,
+    validateConfig
+} from '../../bin/DefaultConfig';
 import {CONFIG_SCHEMA_VERSION} from '../../shared/config';
 
 const context = {
@@ -33,64 +38,46 @@ describe('DefaultConfig', () => {
         });
     });
 
-    it('fills missing keys and repairs invalid field types', () => {
-        const normalized = normalizeConfig({
-            schemaVersion: 0,
-            theme: {lang: 'ja-JP', appearance: 'black', zoomFactor: '200'},
-            output: {parallelTasks: '3', codecType: 'GPU', codecMethod: 'nvenc'},
-            other: null,
-            removedInFuture: true
-        }, context);
+    it('strictly rejects invalid configs before save', () => {
+        expect(() => validateConfig({theme: {lang: 'en'}})).toThrow(ConfigValidationError);
+        expect(() => validateConfig({
+            ...createDefaultConfig(context),
+            output: {...createDefaultConfig(context).output, parallelTasks: 65}
+        })).toThrow(ConfigValidationError);
+    });
 
-        expect(normalized).toEqual({
+    it('migrates legacy configs before validating them', () => {
+        const legacy = {
+            theme: {lang: 'zh-TW', appearance: 'dark', navigationAppearance: 'collapse', zoomFactor: '125'},
+            output: {
+                outputPath: '/media/out',
+                parallelTasks: '3',
+                codecType: 'GPU',
+                codecMethod: 'qsv',
+                fileNameSpase: 'custom',
+                customNameRule: '{name}'
+            },
+            player: {playerType: 'vlc', playerPath: '/usr/bin/vlc'},
+            other: {logLevel: 'debug'}
+        };
+        const recovery = recoverConfig(legacy, context);
+
+        expect(recovery.status).toBe('migrated');
+        expect(recovery.config).toMatchObject({
             schemaVersion: CONFIG_SCHEMA_VERSION,
-            theme: {lang: 'jp', appearance: 'auto', navigationAppearance: 'default', zoomFactor: '100'},
-            output: {
-                outputPath: '/output',
-                parallelTasks: 3,
-                codecType: 'GPU',
-                codecMethod: 'nvenc',
-                fileNameSpase: 'origin',
-                customNameRule: ''
-            },
-            player: {playerType: '', playerPath: ''},
-            other: {logLevel: 'info'}
+            output: {parallelTasks: 3}
         });
     });
 
-    it('preserves valid user values and clamps parallel task counts', () => {
-        const normalized = normalizeConfig({
-            theme: {lang: 'zh-TW', appearance: 'dark', navigationAppearance: 'collapse', zoomFactor: '125'},
-            output: {
-                outputPath: '/media/out',
-                parallelTasks: 9,
-                codecType: 'GPU',
-                codecMethod: 'qsv',
-                fileNameSpase: 'custom',
-                customNameRule: '{name}'
-            },
-            player: {playerType: 'vlc', playerPath: '/usr/bin/vlc'},
-            other: {logLevel: 'debug'}
-        }, context);
+    it('falls back to defaults when migration cannot produce a valid config', () => {
+        for (const raw of [null, 'broken', [], {theme: null, output: 42}, {
+            ...createDefaultConfig(context),
+            output: {...createDefaultConfig(context).output, parallelTasks: 'many'}
+        }]) {
+            const recovery = recoverConfig(raw, context);
 
-        expect(normalized).toMatchObject({
-            theme: {lang: 'zh-TW', appearance: 'dark', navigationAppearance: 'collapse', zoomFactor: '125'},
-            output: {
-                outputPath: '/media/out',
-                parallelTasks: 5,
-                codecType: 'GPU',
-                codecMethod: 'qsv',
-                fileNameSpase: 'custom',
-                customNameRule: '{name}'
-            },
-            player: {playerType: 'vlc', playerPath: '/usr/bin/vlc'},
-            other: {logLevel: 'debug'}
-        });
-    });
-
-    it('falls back to defaults for malformed top-level config values', () => {
-        for (const raw of [null, undefined, 'broken', [], {theme: null, output: 42}]) {
-            expect(normalizeConfig(raw, context)).toEqual(createDefaultConfig(context));
+            expect(recovery.status).toBe('recovered');
+            expect(recovery.config).toEqual(createDefaultConfig(context));
         }
     });
 });
