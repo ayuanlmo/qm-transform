@@ -153,7 +153,8 @@
     "react-redux": "^9.2.0",
     "react-router-dom": "^7.4.0",
     "systeminformation": "^5.33.26",
-    "uuid": "^11.1.0"
+    "uuid": "^11.1.0",
+    "zod": "^4.6.7"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
