@@ -35,9 +35,10 @@ const VTOptions: ForwardRefExoticComponent<IVTOptionsProps & React.RefAttributes
     const [visible, setVisible] = useState(false);
 
     // 当前封装格式信息，用于限制可用的视频编码器
+    const effectiveFormat: string = mediaInfo.optFormat || mediaInfo.format;
     const currentFormat = React.useMemo(
-        (): IFormatType | undefined => videoFormatType.find((item): boolean => item.name === mediaInfo.optFormat),
-        [mediaInfo.optFormat]
+        (): IFormatType | undefined => videoFormatType.find((item): boolean => item.name === effectiveFormat),
+        [effectiveFormat]
     );
 
     const filteredCodecOptions = React.useMemo(
@@ -63,7 +64,7 @@ const VTOptions: ForwardRefExoticComponent<IVTOptionsProps & React.RefAttributes
 
             return allowedValues
                 ? audioCodecOptions.filter((option): boolean => allowedValues.includes(option.value))
-                : [];
+                : audioCodecOptions;
         },
         [currentFormat]
     );
@@ -73,7 +74,7 @@ const VTOptions: ForwardRefExoticComponent<IVTOptionsProps & React.RefAttributes
 
         if (mediaInfo.audioParams.codec && allowedValues.includes(mediaInfo.audioParams.codec))
             return mediaInfo.audioParams.codec;
-        return allowedValues[0];
+        return allowedValues[0] ?? mediaInfo.audioParams.codec;
     }, [filteredAudioCodecOptions, mediaInfo.audioParams.codec]);
 
     // 从原始媒体信息获取原始分辨率

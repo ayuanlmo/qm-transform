@@ -125,6 +125,15 @@ describe('VTOptions audio codec capabilities', () => {
         expect(optionValues).not.toContain('pcm_s16le');
     });
 
+    it('keeps audio codecs available when the task has no optFormat yet', () => {
+        renderOptions({...makeMediaInfo('mp4'), optFormat: undefined as unknown as string});
+
+        const optionValues = screen.getAllByRole('option').map((option): string | null => option.getAttribute('value'));
+
+        expect(optionValues).toContain('aac');
+        expect(optionValues).toContain('mp3');
+    });
+
     it('moves an incompatible audio codec when the output container changes', () => {
         renderOptions(makeMediaInfo('mp4'));
 
