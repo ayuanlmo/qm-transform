@@ -1,10 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {
-    ConfigValidationError,
-    createDefaultConfig,
-    recoverConfig,
-    validateConfig
-} from '../../bin/DefaultConfig';
+import {ConfigValidationError, createDefaultConfig, recoverConfig, validateConfig} from '../../bin/DefaultConfig';
 import {CONFIG_SCHEMA_VERSION} from '../../shared/config';
 
 const context = {
