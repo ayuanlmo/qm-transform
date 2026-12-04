@@ -2,6 +2,7 @@ import {spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import forgeConfig from '../forge.config.mjs';
+import {findWindowsKitBin} from './windows-kit.mjs';
 
 // 本机自签，让 .msix 能直接 Add-AppxPackage；商店提交用的包不签名。
 // 证书身份不写死，从包里的 AppxManifest.xml 读出来反推。
@@ -32,29 +33,14 @@ const findMsix = () => {
 const findSignTool = () => {
     if (process.env.QM_SIGNTOOL) return process.env.QM_SIGNTOOL;
 
-    const binRoot = 'C:\\Program Files (x86)\\Windows Kits\\10\\bin';
+    const kit = findWindowsKitBin({requiredTools: ['signtool.exe']});
 
-    if (!existsSync(binRoot)) {
-        console.error('[sign:msix] 找不到 Windows Kits，装 Windows SDK 或用 QM_SIGNTOOL 指定 signtool.exe');
+    if (!kit) {
+        console.error('[sign:msix] 找不到 Windows SDK 的 signtool.exe');
+        console.error('[sign:msix] 可安装 Windows SDK，或用 QM_SIGNTOOL 指定 signtool.exe');
         process.exit(1);
     }
-
-    const versionParts = (v) => v.split('.').map((p) => Number.parseInt(p, 10) || 0);
-    const versions = readdirSync(binRoot)
-        .filter((entry) => /^\d+\.\d+\.\d+\.\d+$/.test(entry))
-        .filter((entry) => existsSync(path.join(binRoot, entry, 'x64', 'signtool.exe')))
-        .sort((a, b) => {
-            const [pa, pb] = [versionParts(a), versionParts(b)];
-
-            for (let i = 0; i < 4; i += 1) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0);
-            return 0;
-        });
-
-    if (versions.length === 0) {
-        console.error(`[sign:msix] ${binRoot} 下没有带 x64\\signtool.exe 的 SDK 版本`);
-        process.exit(1);
-    }
-    return path.join(binRoot, versions[versions.length - 1], 'x64', 'signtool.exe');
+    return path.join(kit.binDir, 'signtool.exe');
 };
 
 // 走 -File 且参数只经环境变量传，不经 shell 拼接。

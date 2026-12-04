@@ -2,6 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
+import {
+    MSIX_IDENTITY,
+    MSIX_PUBLISHER,
+    MSIX_PUBLISHER_DISPLAY_NAME,
+    renderMsixManifest
+} from './scripts/msix-manifest.mjs';
+import {findWindowsKitBin} from './scripts/windows-kit.mjs';
 
 const require = createRequire(import.meta.url);
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -15,8 +22,6 @@ const packageJson = require('./package.json');
  * 用法：pnpm run make:msix
  */
 
-const WIN_KIT_BIN = 'C:\\Program Files (x86)\\Windows Kits\\10\\bin';
-
 const APP_NAME = 'QM-Transform';
 
 // 商店身份：三项必须与 Partner Center「包标识符」里保留的值逐字一致，名字对不上会被直接拒收。
@@ -25,41 +30,17 @@ const APP_NAME = 'QM-Transform';
 //   Package/Properties/PublisherDisplayName  ayuanlmo
 // Name 里那个点后面没有空格：Appx 的 Name 属性不允许出现空格，官网页面上的空格是展示用的。
 // Publisher 是 GUID 形式的证书主题（商店代签用的就是这张证书），写成 CN= 全形式；
-// maker 会把多余的 CN= 前缀去掉再补回模板，所以带不带前缀都能出对的清单，这里按官网原样写。
+// 自定义 AppxManifest.xml 由 scripts/msix-manifest.mjs 渲染，构建时把版本和身份变量写入清单；
+// 这里的 manifestVariables 仍保留给 scripts/sign-msix.mjs 做包身份校验。
 // PFN ayuanlmo.QM-Transform_k7w7p975xr2dt 不用配置：它是 Name + 发布者哈希（取自 Publisher DN）算出来的。
-const MSIX_IDENTITY = process.env.QM_MSIX_IDENTITY ?? 'ayuanlmo.QM-Transform';
-const MSIX_PUBLISHER = process.env.QM_MSIX_PUBLISHER ?? 'CN=56A54446-5F53-4BB5-A40B-063D78E4B992';
-const MSIX_PUBLISHER_DISPLAY_NAME = process.env.QM_MSIX_PUBLISHER_DISPLAY_NAME ?? 'ayuanlmo';
+const MSIX_APP_MANIFEST = renderMsixManifest();
 
-const versionParts = (version) => version.split('.').map((part) => Number.parseInt(part, 10) || 0);
-
-const compareVersions = (a, b) => {
-    const pa = versionParts(a);
-    const pb = versionParts(b);
-
-    for (let i = 0; i < 4; i += 1) {
-        if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0);
-    }
-    return 0;
-};
-
-/**
- * makeappx/makepri 只在装有 Windows SDK 的机器上存在，且每个开发机的 SDK 版本不同。
- * 取本机最新一个确实带 makeappx.exe 的版本；可用 QM_WINDOWS_KIT_VERSION 固定。
- * 找不到就返回 undefined，让下游报它自己的错（非 Windows 机器上不该在这里炸）。
- */
-const findWindowsKitVersion = () => {
-    if (process.platform !== 'win32') return undefined;
-    if (process.env.QM_WINDOWS_KIT_VERSION) return process.env.QM_WINDOWS_KIT_VERSION;
-    if (!fs.existsSync(WIN_KIT_BIN)) return undefined;
-
-    const candidates = fs.readdirSync(WIN_KIT_BIN)
-        .filter((entry) => /^\d+\.\d+\.\d+\.\d+$/.test(entry))
-        .filter((entry) => fs.existsSync(path.join(WIN_KIT_BIN, entry, 'x64', 'makeappx.exe')))
-        .sort(compareVersions);
-
-    return candidates.length > 0 ? candidates[candidates.length - 1] : undefined;
-};
+const windowsKitBin = findWindowsKitBin({
+    requiredTools: ['makeappx.exe', 'makepri.exe']
+});
+const windowsKitTooling = windowsKitBin
+    ? {windowsKitPath: windowsKitBin.binDir, windowsKitVersion: windowsKitBin.version}
+    : {};
 
 // 进包的根条目：build/ 是 tsc + Vite 的产物，LICENSE 是 Electron 附带的许可
 const INCLUDED_ROOT_ENTRIES = new Set(['build', 'node_modules', 'package.json', 'LICENSE']);
@@ -142,10 +123,12 @@ export default {
                 // 商店会重新签名，本地既没有也不该有发布证书，所以出一个未签名包
                 sign: false,
                 logLevel: 'warn',
-                windowsKitVersion: findWindowsKitVersion(),
+                windowsKitVersion: windowsKitTooling.windowsKitVersion,
+                windowsKitPath: windowsKitTooling.windowsKitPath,
                 // 磁贴/Logo 的输入资源，跟 public/ 里的图标同级：由人准备、构建只读取，
                 // 不是构建产物，所以要进版本库（名字和尺寸是 MSIX 清单里写死的那一套）。
                 packageAssets: path.resolve('resources/msix/assets'),
+                appManifest: MSIX_APP_MANIFEST,
                 // 默认文件名就是 maker 自己的 <包目录名>-<版本>。留一个环境变量口子是因为上一轮的
                 // 产物可能被编辑器独占而删不掉，maker 的 move 遇到同名目标直接失败——那种情况下
                 // scripts/make-msix.mjs 换成带时间戳的名字，保证这一轮仍然出得来（见该脚本）。
