@@ -1,0 +1,50 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2"
+  IgnorableNamespaces="uap uap3 desktop2">
+  <Identity Name="${packageIdentity}"
+          ProcessorArchitecture="${targetArch}"
+          Version="${packageVersion}"
+          Publisher="${publisher}"/>
+  <Properties>
+    <DisplayName>${packageDisplayName}</DisplayName>
+    <PublisherDisplayName>${publisherDisplayName}</PublisherDisplayName>
+    <Logo>assets\icon.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="${packageMinOSVersion}" MaxVersionTested="${packageMaxOSVersionTested}" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="zh-CN" />
+    <Resource Language="zh-SG" />
+    <Resource Language="zh-TW" />
+    <Resource Language="zh-HK" />
+    <Resource Language="en-US" />
+    <Resource Language="fi-FI" />
+    <Resource Language="fr-FR" />
+    <Resource Language="de-DE" />
+    <Resource Language="ru-RU" />
+    <Resource Language="ko-KR" />
+    <Resource Language="ja-JP" />
+  </Resources>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <Capability Name="internetClient" />
+  </Capabilities>
+  <Applications>
+    <Application Id="App"  Executable="${appExecutable}" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+          DisplayName="${appDisplayName}"
+          Description="QM-Transform ✨ A modern, open-source cross-platform media converter."
+          Square44x44Logo="assets\Square44x44Logo.png"
+          Square150x150Logo="assets\Square150x150Logo.png"
+          BackgroundColor="${packageBackgroundColor}">
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+</Package>
