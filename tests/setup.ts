@@ -40,7 +40,10 @@ if (typeof window !== 'undefined' && !window.qm) {
                 outputDir: 'C:\\Users\\test\\AppData\\Local\\QM-Transform\\output'
             },
             versions: {node: '22', electron: '35', chrome: '134', v8: '13'},
-            config: {initial: testConfig, save: vi.fn().mockResolvedValue(undefined)},
+            config: {
+                get: vi.fn(() => testConfig),
+                save: vi.fn().mockResolvedValue(testConfig)
+            },
             temp: {info: vi.fn().mockResolvedValue({size: 0, total: 0}), clear: vi.fn().mockResolvedValue(undefined)},
             frame: {setZoomFactor: vi.fn()},
             files: {onDrop: vi.fn(() => vi.fn())},

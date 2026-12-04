@@ -42,8 +42,8 @@ export interface IQMBridge {
     paths: IRuntimePaths;
     versions: IRuntimeVersions;
     config: {
-        initial: IDefaultSettingConfig;
-        save: (config: IDefaultSettingConfig) => Promise<void>;
+        get: () => IDefaultSettingConfig;
+        save: (config: IDefaultSettingConfig) => Promise<IDefaultSettingConfig>;
     };
     temp: {
         info: () => Promise<ITempFileInfo>;

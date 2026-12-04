@@ -3,11 +3,11 @@ import {join} from 'node:path';
 import {afterAll, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {BrowserWindow} from 'electron';
 import RuntimeIpc, {createRuntimeBootstrap} from '../../app/RuntimeIpc';
-import {normalizeConfig} from '../../bin/DefaultConfig';
 import {testConfig} from '../fixtures/config';
 
 const mocks = vi.hoisted(() => ({
     handlers: new Map<string, (...args: any[]) => any>(),
+    listeners: new Map<string, (...args: any[]) => any>(),
     paths: {root: '', appHomeDir: '', appConfigDir: '', appTempDir: ''}
 }));
 
@@ -15,6 +15,9 @@ vi.mock('electron', () => ({
     ipcMain: {
         handle: (channel: string, handler: (...args: any[]) => any): void => {
             mocks.handlers.set(channel, handler);
+        },
+        on: (channel: string, handler: (...args: any[]) => any): void => {
+            mocks.listeners.set(channel, handler);
         }
     }
 }));
@@ -94,17 +97,26 @@ describe('runtime IPC', () => {
         expect(readdirSync(mocks.paths.appConfigDir)).toEqual([]);
     });
 
-    it('saves config atomically through the trusted renderer', async () => {
-        const config = {theme: {lang: 'zh-CN'}} as IDefaultSettingConfig;
-        const expected = normalizeConfig(config, {
-            platform: process.platform,
-            locale: 'en',
-            outputDir: join(mocks.paths.appHomeDir, 'output')
-        });
+    it('serves current config and rejects invalid saves', () => {
+        const readEvent = {...trustedEvent, returnValue: undefined};
 
-        await mocks.handlers.get('qm:config:save')?.(trustedEvent, config);
+        mocks.listeners.get('qm:config:get')?.(readEvent);
+        expect(readEvent.returnValue).toEqual(testConfig);
 
-        expect(JSON.parse(readFileSync(join(mocks.paths.appConfigDir, 'Conf.t.json'), 'utf8'))).toEqual(expected);
+        const invalid = {theme: {lang: 'zh-CN'}} as IDefaultSettingConfig;
+
+        expect(() => mocks.handlers.get('qm:config:save')?.(trustedEvent, invalid)).toThrow('Invalid application config.');
+        expect(readdirSync(mocks.paths.appConfigDir)).toEqual([]);
+    });
+
+    it('saves config atomically through the trusted renderer', () => {
+        const config = {
+            ...testConfig,
+            theme: {...testConfig.theme, lang: 'zh-CN'}
+        } as IDefaultSettingConfig;
+
+        expect(mocks.handlers.get('qm:config:save')?.(trustedEvent, config)).toEqual(config);
+        expect(JSON.parse(readFileSync(join(mocks.paths.appConfigDir, 'Conf.t.json'), 'utf8'))).toEqual(config);
         expect(readdirSync(mocks.paths.appConfigDir)).toEqual(['Conf.t.json']);
     });
 

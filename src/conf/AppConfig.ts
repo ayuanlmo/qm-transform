@@ -11,9 +11,9 @@ const AppConfig = {
     authorGitHubHome: 'https://github.com/ayuanlmo/'
 } as const;
 
-export const getInitialConfig = (): IDefaultSettingConfig => qm.config.initial;
+export const getInitialConfig = (): IDefaultSettingConfig => qm.config.get();
 
-export const saveConfig = (config: IDefaultSettingConfig): Promise<void> => {
+export const saveConfig = (config: IDefaultSettingConfig): Promise<IDefaultSettingConfig> => {
     return qm.config.save(config);
 };
 

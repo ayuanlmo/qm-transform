@@ -9,6 +9,17 @@ import {
 } from "../shared/preload";
 
 const bootstrap = parseRuntimeBootstrap(process.argv);
+const readCurrentConfig = (): IDefaultSettingConfig => {
+    try {
+        const config = ipcRenderer.sendSync('qm:config:get') as IDefaultSettingConfig | undefined;
+
+        return config && typeof config === 'object' ? config : bootstrap.config;
+    } catch {
+        return bootstrap.config;
+    }
+};
+
+let currentConfig: IDefaultSettingConfig = readCurrentConfig();
 
 type ChannelSubscription = {
     listeners: Set<IpcListener>;
@@ -80,9 +91,10 @@ const bridge: IQMBridge = {
     paths: bootstrap.paths,
     versions: bootstrap.versions,
     config: {
-        initial: bootstrap.config,
-        save: async (config): Promise<void> => {
-            await ipcRenderer.invoke('qm:config:save', config);
+        get: (): IDefaultSettingConfig => currentConfig,
+        save: async (config): Promise<IDefaultSettingConfig> => {
+            currentConfig = await ipcRenderer.invoke('qm:config:save', config) as IDefaultSettingConfig;
+            return currentConfig;
         }
     },
     temp: {

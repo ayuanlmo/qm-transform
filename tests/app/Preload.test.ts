@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
     bridge: undefined as IQMBridge | undefined,
     send: vi.fn(),
     invoke: vi.fn(),
+    sendSync: vi.fn(),
     on: vi.fn(),
     removeListener: vi.fn(),
     setZoomFactor: vi.fn()
@@ -21,6 +22,7 @@ vi.mock('electron', () => ({
     ipcRenderer: {
         send: mocks.send,
         invoke: mocks.invoke,
+        sendSync: mocks.sendSync,
         on: mocks.on,
         removeListener: mocks.removeListener
     },
@@ -42,7 +44,14 @@ const bootstrap: IRuntimeBootstrap = {
     config: testConfig
 };
 
+const liveConfig: IDefaultSettingConfig = {
+    ...testConfig,
+    theme: {...testConfig.theme, lang: 'zh-CN'}
+};
+
 beforeAll(async () => {
+    mocks.sendSync.mockReturnValue(liveConfig);
+    mocks.invoke.mockResolvedValue(testConfig);
     const originalArgv = process.argv;
 
     process.argv = ['electron', `--qm-runtime=${encodeURIComponent(JSON.stringify(bootstrap))}`];
@@ -60,9 +69,11 @@ describe('preload bridge', () => {
         expect(bridge.system).toEqual(bootstrap.system);
         expect(bridge.paths).toEqual(bootstrap.paths);
         expect(bridge.versions).toEqual(bootstrap.versions);
+        expect(bridge.config.get()).toEqual(liveConfig);
         expect(bridge.uuid.create()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-        await bridge.config.save(bootstrap.config);
+        await expect(bridge.config.save(testConfig)).resolves.toEqual(testConfig);
         expect(mocks.invoke).toHaveBeenCalledWith('qm:config:save', testConfig);
+        expect(bridge.config.get()).toEqual(testConfig);
         bridge.frame.setZoomFactor(1.25);
         expect(mocks.setZoomFactor).toHaveBeenCalledWith(1.25);
         bridge.frame.setZoomFactor(Number.NaN);

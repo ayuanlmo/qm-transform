@@ -14,7 +14,7 @@ import {arch, homedir, platform, release, tmpdir, userInfo} from 'node:os';
 import {join, resolve} from 'node:path';
 import {app, type BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent} from 'electron';
 import {getLocalConfigAsMain} from '../bin/Conf';
-import {normalizeConfig} from '../bin/DefaultConfig';
+import {validateConfig} from '../bin/DefaultConfig';
 import {appConfigDir, appHomeDir, appOutputDir, appTempDir} from '../lib/Dir';
 import Logger from '../lib/Logger';
 import type {IRuntimeBootstrap, ITempFileInfo} from '../shared/preload';
@@ -76,21 +76,15 @@ const assertTrustedSender = (event: IpcMainEvent | IpcMainInvokeEvent, window: B
         throw new Error('Untrusted IPC sender.');
 };
 
-const saveConfig = (config: IDefaultSettingConfig): void => {
-    if (!config || typeof config !== 'object' || Array.isArray(config))
-        throw new Error('Invalid application config.');
-
-    // 保存前重新归一化，避免前端旧状态或错误类型直接落入配置文件。
-    const normalized: IDefaultSettingConfig = normalizeConfig(config, {
-        platform: platform(),
-        locale: getAppLocale(),
-        outputDir: appOutputDir
-    });
+const saveConfig = (config: IDefaultSettingConfig): IDefaultSettingConfig => {
+    // 保存前严格校验，非法配置直接拒绝落盘。
+    const validated: IDefaultSettingConfig = validateConfig(config);
     const temporaryFile: string = `${configFile}.${randomUUID()}.tmp`;
 
     try {
-        writeFileSync(temporaryFile, JSON.stringify(normalized, null, 4), 'utf8');
+        writeFileSync(temporaryFile, JSON.stringify(validated, null, 4), 'utf8');
         renameSync(temporaryFile, configFile);
+        return validated;
     } catch (error) {
         rmSync(temporaryFile, {force: true});
         throw error;
@@ -141,9 +135,13 @@ const clearDirectory = (directory: string): void => {
 
 class RuntimeIpc {
     constructor(private readonly window: BrowserWindow) {
-        ipcMain.handle('qm:config:save', (event, config: IDefaultSettingConfig): void => {
+        ipcMain.on('qm:config:get', (event: IpcMainEvent): void => {
             assertTrustedSender(event, this.window);
-            saveConfig(config);
+            event.returnValue = getLocalConfigAsMain(getAppLocale());
+        });
+        ipcMain.handle('qm:config:save', (event, config: IDefaultSettingConfig): IDefaultSettingConfig => {
+            assertTrustedSender(event, this.window);
+            return saveConfig(config);
         });
         ipcMain.handle('qm:temp:info', (event): ITempFileInfo => {
             assertTrustedSender(event, this.window);
