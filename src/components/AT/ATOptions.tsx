@@ -191,35 +191,35 @@ const ATOptions: ForwardRefExoticComponent<IATOptionsProps & React.RefAttributes
                                 </Select>
                             </div>
                         </div>
+                        <Dialog
+                            open={monoDialogOpen}
+                            title={t('mediaFile.channelsMonoConfirmTitle')}
+                            surface={
+                                <Text>
+                                    {t('mediaFile.channelsMonoConfirmMessage')}
+                                </Text>
+                            }
+                            footer={
+                                <Button
+                                    appearance="primary"
+                                    onClick={(): void => {
+                                        changeEvent({
+                                            audioParams: {
+                                                ...mediaInfo.audioParams,
+                                                channels: 1
+                                            }
+                                        });
+                                        setMonoDialogOpen(false);
+                                    }}
+                                >
+                                    {t('confirm')}
+                                </Button>
+                            }
+                            footerCloseTriggerLabel={t('cancel')}
+                            onClose={(): void => setMonoDialogOpen(false)}
+                        />
                     </Fragment>
                 }
-            />
-            <Dialog
-                open={monoDialogOpen}
-                title={t('mediaFile.channelsMonoConfirmTitle')}
-                surface={
-                    <Text>
-                        {t('mediaFile.channelsMonoConfirmMessage')}
-                    </Text>
-                }
-                footer={
-                    <Button
-                        appearance="primary"
-                        onClick={(): void => {
-                            changeEvent({
-                                audioParams: {
-                                    ...mediaInfo.audioParams,
-                                    channels: 1
-                                }
-                            });
-                            setMonoDialogOpen(false);
-                        }}
-                    >
-                        {t('confirm')}
-                    </Button>
-                }
-                footerCloseTriggerLabel={t('cancel')}
-                onClose={(): void => setMonoDialogOpen(false)}
             />
         </>
     );
