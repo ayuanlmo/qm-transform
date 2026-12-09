@@ -28,7 +28,14 @@ const VideoCompressStore = createSlice({
     initialState,
     reducers: {
         setVideoCompressionRate: (state, {payload}: PayloadAction<number>): void => {
-            state.compressionRate = Math.min(100, Math.max(0, Math.round(payload)));
+            const rate: number = Math.min(100, Math.max(0, Math.round(payload)));
+
+            state.compressionRate = rate;
+            // 底部滑杆是所有任务的目标压缩率：写回每个任务，列表项显示才跟得上滑杆
+            state.currentVideoCompressTask = state.currentVideoCompressTask.map((item: IMediaInfo): IMediaInfo => ({
+                ...item,
+                compressionRate: rate
+            }));
         },
         appendCurrentVideoCompressTask: (state, {payload}: PayloadAction<{
             tasks: IMediaInfo[];

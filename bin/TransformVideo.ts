@@ -13,8 +13,10 @@ import {compressionRateToCrf} from "../shared/videoCompress";
 import {
     AUDIO_CODEC_ALIAS,
     audioTrackVideoTypes,
+    containerAcceptsAudioCodec,
     getOutputContainer,
     getSupportedVideoCodecs,
+    normalizeAudioOutputParams,
     qualitySettings,
     qualityToAmfMap,
     qualityToCrfMap,
@@ -28,6 +30,22 @@ import {
 const getContainer = (media: IMediaInfo): string => {
     return (media.optFormat || path.extname(media.fullPath).replace('.', '')).toLowerCase();
 };
+
+/**
+ * 压缩产物的输出容器：用户选择的目标格式优先，未指定时保持源容器。
+ * 注册表归一化交给 getOutputContainer，返回值可直接作为产物后缀。
+ */
+export const resolveCompressionOutputExt = (media: IMediaInfo): string => {
+    const fromTarget: string | undefined = media.optFormat ? getOutputContainer(media.optFormat, 'video') : undefined;
+
+    if (fromTarget) return fromTarget;
+
+    return path.extname(media.fullPath).replace('.', '').toLowerCase() || String(media.format || '').toLowerCase();
+};
+
+/** 源文件是否带音频轨；无音频轨时界面可照常渲染音频选项，但后端不采用这些参数。 */
+const sourceHasAudio = (media: IMediaInfo): boolean =>
+    (media.mediaInfo?.streams ?? []).some((stream: FfprobeStream): boolean => stream.codec_type === 'audio');
 
 type VideoEncodingMeta = {
     useHardwareAcceleration: boolean;
@@ -227,11 +245,11 @@ class TransformVideo {
 
         mkdirSync(outputDir, {recursive: true});
 
-        // 压缩必须保持源容器；普通转换继续遵循用户选择的 optFormat。
+        // 压缩默认保持源容器，但用户选了目标格式时以目标格式为准；普通转换继续遵循用户选择的 optFormat。
         let outputExt: string = sourceExt;
 
         if (isCompression) {
-            outputExt = sourceExt || String(media.format || '').toLowerCase();
+            outputExt = resolveCompressionOutputExt(media);
             if (!outputExt || outputExt === 'unknown')
                 throw new Error('The source video container could not be determined.');
             media = {...media, optFormat: outputExt};
@@ -490,7 +508,7 @@ class TransformVideo {
         if (useStreamCopy) {
             // 单纯的容器内重封装：视频/音频按需 copy 或禁用音频，速度快
             ffmpegCommand.videoCodec('copy');
-            if (media.noAudio)
+            if (media.noAudio || !sourceHasAudio(media))
                 ffmpegCommand.noAudio();
             else
                 ffmpegCommand.audioCodec('copy');
@@ -532,7 +550,7 @@ class TransformVideo {
             appConf?.output?.codecType === 'GPU' && os.platform() !== 'linux';
         const hardwareEncoderFromConfig: string | undefined = appConf?.output?.codecMethod;
 
-        // 压缩模式只继承编码器、原始分辨率和像素格式，避免源 bitrate/profile 等参数与 CRF 冲突。
+        // 压缩模式只继承编码器、目标分辨率和像素格式，避免源 bitrate/profile 等参数与 CRF 冲突。
         const videoParams: VideoEncodingParams = compressionCrf === undefined
             ? {
                 ...media.videoParams,
@@ -540,8 +558,8 @@ class TransformVideo {
                 hardwareEncoder: hardwareEncoderFromConfig
             }
             : {
-                width: media.videoParams.originWidth || media.videoParams.width,
-                height: media.videoParams.originHeight || media.videoParams.height,
+                width: media.videoParams.width || media.videoParams.originWidth,
+                height: media.videoParams.height || media.videoParams.originHeight,
                 originWidth: media.videoParams.originWidth,
                 originHeight: media.videoParams.originHeight,
                 codec: media.videoParams.codec,
@@ -629,6 +647,9 @@ class TransformVideo {
             );
         } else if (!useHardwareAcceleration) {
             ffmpegCommand.addOutputOptions(['-crf', String(compressionCrf)]);
+            // libvpx-vp9 的 -crf 只有配合 -b:v 0 才是恒定质量模式，否则仍受默认码率上限约束
+            if (selectedCodec === 'vp9')
+                ffmpegCommand.addOutputOptions(['-b:v', '0']);
         }
 
         // 应用分辨率设置
@@ -834,11 +855,14 @@ class TransformVideo {
             return 'The compressed output does not contain a valid video stream.';
 
         if (sourceVideo?.width && sourceVideo?.height) {
-            const sameSize: boolean = outputVideo.width === sourceVideo.width && outputVideo.height === sourceVideo.height;
-            const rotatedSize: boolean = outputVideo.width === sourceVideo.height && outputVideo.height === sourceVideo.width;
+            // 与目标分辨率比对（未设置目标时即源分辨率），旋转 90° 的产物也算命中
+            const targetWidth: number = media.videoParams?.width || sourceVideo.width;
+            const targetHeight: number = media.videoParams?.height || sourceVideo.height;
+            const sameSize: boolean = outputVideo.width === targetWidth && outputVideo.height === targetHeight;
+            const rotatedSize: boolean = outputVideo.width === targetHeight && outputVideo.height === targetWidth;
 
             if (!sameSize && !rotatedSize)
-                return 'The compressed output resolution does not match the source.';
+                return 'The compressed output resolution does not match the target.';
         }
 
         const outputDuration: number = toSeconds(output.format?.duration);
@@ -867,12 +891,26 @@ class TransformVideo {
         ffmpegCommand: FfmpegCommand,
         media: IMediaInfo
     ): void {
-        if (media.noAudio) {
+        if (media.noAudio || !sourceHasAudio(media)) {
             ffmpegCommand.noAudio();
             return;
         }
 
-        ffmpegCommand.audioCodec('copy');
+        // 同容器（或目标容器接受源音频编码）时流拷贝；容器变更导致编码不被接受时才转码
+        const container: string = getContainer(media);
+        const sourceExt: string = path.extname(media.fullPath).replace('.', '').toLowerCase();
+        const sourceContainer: string | undefined = getOutputContainer(sourceExt, 'video');
+        const sameContainer: boolean = (getOutputContainer(container, 'video') ?? container) === (sourceContainer ?? sourceExt);
+        const sourceCodec: string = media.mediaInfo.streams.find(
+            (stream: FfprobeStream): boolean => stream.codec_type === 'audio'
+        )?.codec_name ?? '';
+
+        if (sameContainer || containerAcceptsAudioCodec(container, sourceCodec, 'video')) {
+            ffmpegCommand.audioCodec('copy');
+            return;
+        }
+
+        this.configureAudioEncoding(ffmpegCommand, media);
     }
 
     /**
@@ -882,8 +920,9 @@ class TransformVideo {
         ffmpegCommand: FfmpegCommand,
         media: IMediaInfo
     ): void {
-        // 用户选择“无音频”则直接禁用音频轨
-        if (media.noAudio) {
+        // 用户选择“无音频”或源就没有音频轨时禁用音频输出；
+        // 无音频轨的视频即使界面渲染了音频选项，后端也不采用这些参数（写了只会让 ffmpeg 多套一层无意义的编码配置）
+        if (media.noAudio || !sourceHasAudio(media)) {
             ffmpegCommand.noAudio();
             return;
         }
@@ -906,13 +945,19 @@ class TransformVideo {
         if (!channels)
             channels = 2;
 
+        // 编码器对采样率/码率有硬约束，越界参数会让 ffmpeg 打不开编码器
+        const params: {
+            bitrate?: string;
+            sampleRate?: number
+        } = normalizeAudioOutputParams(codec, bitrate, sampleRate, channels);
+
         // 实际写入 Ffmpeg 参数
         if (codec)
             ffmpegCommand.audioCodec(codec);
-        if (bitrate)
-            ffmpegCommand.audioBitrate(bitrate);
-        if (sampleRate)
-            ffmpegCommand.audioFrequency(sampleRate);
+        if (params.bitrate)
+            ffmpegCommand.audioBitrate(params.bitrate);
+        if (params.sampleRate)
+            ffmpegCommand.audioFrequency(params.sampleRate);
         if (channels)
             ffmpegCommand.audioChannels(channels);
     }

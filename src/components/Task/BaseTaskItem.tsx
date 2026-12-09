@@ -17,7 +17,8 @@ export interface IBaseTaskItemProps {
     headerTags?: React.ReactNode;
     infoBlock: React.ReactNode;
     optionsBlock?: React.ReactNode;
-    extraDialogs?: React.ReactNode;
+    // 额外参数/附属 UI 的挂载点（每任务参数面板、确认对话框等）
+    extraOptions?: React.ReactNode;
     startLabel: string;
     inProgressLabel: string;
     pauseLabel?: string;
@@ -37,7 +38,7 @@ const BaseTaskItem: React.FC<IBaseTaskItemProps> = (props: IBaseTaskItemProps): 
         headerTags,
         infoBlock,
         optionsBlock,
-        extraDialogs,
+        extraOptions,
         startLabel,
         inProgressLabel,
         pauseLabel,
@@ -165,7 +166,7 @@ const BaseTaskItem: React.FC<IBaseTaskItemProps> = (props: IBaseTaskItemProps): 
                                 }
                             </div>
                         </div>
-                        {extraDialogs}
+                        {extraOptions}
                     </div>
                 </div>
             </Card>

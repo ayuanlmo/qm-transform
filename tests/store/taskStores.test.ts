@@ -131,20 +131,24 @@ describe('VideoCompressStore reducer', () => {
         expect(state.currentVideoCompressTask[2].compressionRate).toBe(80);
     });
 
-    it('snapshots the compression rate per task instead of following later rate changes', () => {
+    it('applies the selected rate to every task so list items follow the slider', () => {
         let state = videoCompressReducer(undefined, appendCurrentVideoCompressTask({
             compressionRate: 25,
             tasks: [makeMedia('a')]
         }));
 
         state = videoCompressReducer(state, setVideoCompressionRate(90));
+
+        expect(state.compressionRate).toBe(90);
+        expect(state.currentVideoCompressTask.map(({compressionRate}) => compressionRate)).toEqual([90]);
+
+        // 新任务仍按导入那一刻传入的档位落库，不影响已有任务
         state = videoCompressReducer(state, appendCurrentVideoCompressTask({
             compressionRate: 70,
             tasks: [makeMedia('b')]
         }));
 
-        expect(state.compressionRate).toBe(90);
-        expect(state.currentVideoCompressTask.map(({compressionRate}) => compressionRate)).toEqual([25, 70]);
+        expect(state.currentVideoCompressTask.map(({compressionRate}) => compressionRate)).toEqual([90, 70]);
     });
 
     it('clamps and rounds the selected compression rate', () => {

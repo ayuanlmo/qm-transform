@@ -172,6 +172,21 @@
             margin-top: 2rem;
           }
 
+          .task-item-extra-options {
+            margin-left: 1.06rem;
+            margin-top: .75rem;
+            margin-right: 2.5rem;
+            flex-wrap: wrap;
+            row-gap: .5rem;
+
+            .task-item-extra-options-item {
+              display: flex;
+              align-items: center;
+              gap: .5rem;
+              margin-right: 1.25rem;
+            }
+          }
+
           .task-item-media-info-sub-item {
             margin-right: 1.88rem;
           }
