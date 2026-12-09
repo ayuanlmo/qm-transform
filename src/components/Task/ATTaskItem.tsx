@@ -84,9 +84,7 @@ const ATTaskItem: React.FC<ATTaskItemProps> = (props: ATTaskItemProps): React.JS
         handleTaskUpdate({status: 'processing'});
     });
 
-    const infoBlock: React.JSX.Element = <div style={{
-        marginTop: '3rem'
-    }}>
+    const infoBlock: React.JSX.Element = <div>
         <Text
             size={400}
             className={'task-item-media-info-text task-item-media-info-sub-item'}

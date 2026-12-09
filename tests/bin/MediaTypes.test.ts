@@ -4,13 +4,16 @@ import {
     audioTrackVideoTypes,
     CHECKPOINT_CONTAINERS,
     commonMediaFormats,
+    containerAcceptsAudioCodec,
     getConcatOutputContainer,
+    getEffectiveAudioCodec,
     getMediaTypeCatalog,
     getOutputContainer,
     getSupportedAudioCodecs,
     getSupportedVideoCodecs,
     mediaFormatDefinitions,
     mediaFormatsMap,
+    normalizeAudioOutputParams,
     qualitySettings,
     qualityToAmfMap,
     qualityToCrfMap,
@@ -220,6 +223,54 @@ describe('audio encoding policies', () => {
         });
     });
 
+    it('converts raw ffprobe bps bitrates to kbps before they reach fluent-ffmpeg', () => {
+        // ffprobe 的 bit_rate 是裸 bps，fluent-ffmpeg 会给纯数字补 'k'，透传会变成 -b:a 128000k
+        expect(resolveAudioEncoding('mp3', 'mp3', '128000', 'audio').bitrate).toBe('128k');
+        expect(resolveAudioEncoding('mp4', 'aac', '2500000', 'video').bitrate).toBe('2500k');
+        // 已带单位的界面值原样保留
+        expect(resolveAudioEncoding('mp3', 'mp3', '192k', 'audio').bitrate).toBe('192k');
+    });
+
+    it('snaps sample rates to the discrete set the target encoder accepts', () => {
+        // libopus 只支持 8/12/16/24/48kHz，44.1kHz 会让编码器直接打不开
+        expect(normalizeAudioOutputParams('libopus', '128k', 44100, 2).sampleRate).toBe(48000);
+        expect(normalizeAudioOutputParams('libopus', '128k', 22050, 2).sampleRate).toBe(24000);
+        expect(normalizeAudioOutputParams('libopus', '128k', 32000, 2).sampleRate).toBe(48000);
+        // libvorbis 不支持 >50kHz
+        expect(normalizeAudioOutputParams('libvorbis', '128k', 96000, 2).sampleRate).toBe(48000);
+        // libmp3lame 只接受离散采样率，向上取最近档避免丢带宽
+        expect(normalizeAudioOutputParams('libmp3lame', '128k', 33333, 2).sampleRate).toBe(44100);
+        expect(normalizeAudioOutputParams('libmp3lame', '128k', 96000, 2).sampleRate).toBe(48000);
+        expect(normalizeAudioOutputParams('wmav2', '128k', 96000, 2).sampleRate).toBe(48000);
+        // aac 对高采样率宽容，原样保留
+        expect(normalizeAudioOutputParams('aac', '128k', 96000, 2).sampleRate).toBe(96000);
+    });
+
+    it('clamps bitrates to the encoder ceilings', () => {
+        // libopus 上限 510k，FLAC“原始”1411k 直接透传会失败
+        expect(normalizeAudioOutputParams('libopus', '1411k', 48000, 2).bitrate).toBe('510k');
+        // libvorbis 管理码率天花板随采样率/声道数变化（实测 22050Hz 双声道 ~176k、44.1k 起 ~500k）
+        expect(normalizeAudioOutputParams('libvorbis', '320k', 22050, 2).bitrate).toBe('176k');
+        expect(normalizeAudioOutputParams('libvorbis', '320k', 44100, 2).bitrate).toBe('320k');
+        expect(normalizeAudioOutputParams('libvorbis', '1411k', 48000, 2).bitrate).toBe('500k');
+        expect(normalizeAudioOutputParams('libvorbis', '96k', 22050, 2).bitrate).toBe('96k');
+        // 无上限约束的编码器不动
+        expect(normalizeAudioOutputParams('flac', '1411k', 96000, 2)).toEqual({bitrate: '1411k', sampleRate: 96000});
+    });
+
+    it('resolves the codec the backend actually uses, not the first UI option', () => {
+        // ogg 不接受 aac 时后端回落 defaultCodec 'libvorbis'，界面不能显示第一个选项 opus
+        expect(getEffectiveAudioCodec('ogg', 'audio', 'aac')).toBe('vorbis');
+        expect(getEffectiveAudioCodec('ogg', 'audio', 'opus')).toBe('opus');
+        expect(getEffectiveAudioCodec('ogg', 'audio', undefined)).toBe('vorbis');
+        // forceCodec 容器无视用户选择
+        expect(getEffectiveAudioCodec('mp3', 'audio', 'aac')).toBe('mp3');
+        expect(getEffectiveAudioCodec('wmv', 'video', 'aac')).toBe('wma');
+        // 容器接受的值原样保留
+        expect(getEffectiveAudioCodec('mp4', 'video', 'mp3')).toBe('mp3');
+        expect(getEffectiveAudioCodec('mkv', 'video', 'flac')).toBe('flac');
+    });
+
     it('does not advertise audio codecs that the backend silently overrides', () => {
         const catalog = getMediaTypeCatalog();
         const wav = catalog.audioFormats.find((format): boolean => format.name === 'wav');
@@ -295,5 +346,24 @@ describe('renderer metadata DTO', () => {
         expect(catalog.audioFormats.length).toBeGreaterThan(0);
         expect(catalog.videoCodecs.length).toBeGreaterThan(0);
         expect(catalog.audioCodecs.length).toBeGreaterThan(0);
+    });
+});
+
+describe('containerAcceptsAudioCodec', () => {
+    it('accepts the audio codecs the container declares, in UI or ffmpeg names', () => {
+        expect(containerAcceptsAudioCodec('mp4', 'aac', 'video')).toBe(true);
+        expect(containerAcceptsAudioCodec('mp4', 'mp3', 'video')).toBe(true);
+        expect(containerAcceptsAudioCodec('webm', 'opus', 'video')).toBe(true);
+        expect(containerAcceptsAudioCodec('webm', 'libopus', 'video')).toBe(true);
+        // 音频容器按 forceCodec 判定
+        expect(containerAcceptsAudioCodec('mp3', 'mp3', 'audio')).toBe(true);
+        expect(containerAcceptsAudioCodec('mp3', 'libmp3lame', 'audio')).toBe(true);
+    });
+
+    it('rejects codecs the container cannot mux', () => {
+        expect(containerAcceptsAudioCodec('mp4', 'opus', 'video')).toBe(false);
+        expect(containerAcceptsAudioCodec('webm', 'aac', 'video')).toBe(false);
+        expect(containerAcceptsAudioCodec('mp3', 'aac', 'audio')).toBe(false);
+        expect(containerAcceptsAudioCodec('unknown', 'aac', 'video')).toBe(false);
     });
 });

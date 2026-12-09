@@ -15,6 +15,7 @@ import {
     audioTrackVideoTypes,
     getOutputContainer,
     getSupportedVideoCodecs,
+    normalizeAudioOutputParams,
     qualitySettings,
     qualityToAmfMap,
     qualityToCrfMap,
@@ -28,6 +29,10 @@ import {
 const getContainer = (media: IMediaInfo): string => {
     return (media.optFormat || path.extname(media.fullPath).replace('.', '')).toLowerCase();
 };
+
+/** 源文件是否带音频轨；无音频轨时界面可照常渲染音频选项，但后端不采用这些参数。 */
+const sourceHasAudio = (media: IMediaInfo): boolean =>
+    (media.mediaInfo?.streams ?? []).some((stream: FfprobeStream): boolean => stream.codec_type === 'audio');
 
 type VideoEncodingMeta = {
     useHardwareAcceleration: boolean;
@@ -490,7 +495,7 @@ class TransformVideo {
         if (useStreamCopy) {
             // 单纯的容器内重封装：视频/音频按需 copy 或禁用音频，速度快
             ffmpegCommand.videoCodec('copy');
-            if (media.noAudio)
+            if (media.noAudio || !sourceHasAudio(media))
                 ffmpegCommand.noAudio();
             else
                 ffmpegCommand.audioCodec('copy');
@@ -867,7 +872,7 @@ class TransformVideo {
         ffmpegCommand: FfmpegCommand,
         media: IMediaInfo
     ): void {
-        if (media.noAudio) {
+        if (media.noAudio || !sourceHasAudio(media)) {
             ffmpegCommand.noAudio();
             return;
         }
@@ -882,8 +887,9 @@ class TransformVideo {
         ffmpegCommand: FfmpegCommand,
         media: IMediaInfo
     ): void {
-        // 用户选择“无音频”则直接禁用音频轨
-        if (media.noAudio) {
+        // 用户选择“无音频”或源就没有音频轨时禁用音频输出；
+        // 无音频轨的视频即使界面渲染了音频选项，后端也不采用这些参数（写了只会让 ffmpeg 多套一层无意义的编码配置）
+        if (media.noAudio || !sourceHasAudio(media)) {
             ffmpegCommand.noAudio();
             return;
         }
@@ -906,13 +912,19 @@ class TransformVideo {
         if (!channels)
             channels = 2;
 
+        // 编码器对采样率/码率有硬约束，越界参数会让 ffmpeg 打不开编码器
+        const params: {
+            bitrate?: string;
+            sampleRate?: number
+        } = normalizeAudioOutputParams(codec, bitrate, sampleRate, channels);
+
         // 实际写入 Ffmpeg 参数
         if (codec)
             ffmpegCommand.audioCodec(codec);
-        if (bitrate)
-            ffmpegCommand.audioBitrate(bitrate);
-        if (sampleRate)
-            ffmpegCommand.audioFrequency(sampleRate);
+        if (params.bitrate)
+            ffmpegCommand.audioBitrate(params.bitrate);
+        if (params.sampleRate)
+            ffmpegCommand.audioFrequency(params.sampleRate);
         if (channels)
             ffmpegCommand.audioChannels(channels);
     }

@@ -10,6 +10,17 @@ import React, {
 import {Button, Divider, Label, Select, Text} from "@fluentui/react-components";
 import {useTranslation} from "react-i18next";
 import TaskFormats from "../Task/TaskFormats";
+import {
+    extractSourceMediaParams,
+    getAvailableAudioBitrateOptions,
+    getAvailableChannelOptions,
+    getAvailableSampleRateOptions,
+    IAudioEncoderLimits,
+    IMediaOption,
+    ORIGINAL_OPTION_VALUE,
+    resolveEffectiveCodec,
+    resolveOptionValue
+} from "../../const/mediaOptions";
 import {audioCodecOptions, audioFormatType, IFormatType} from "../../const/formatType";
 
 export interface IATOptionsProps {
@@ -41,14 +52,12 @@ const ATOptions: ForwardRefExoticComponent<IATOptionsProps & React.RefAttributes
         return audioCodecOptions.filter((opt): boolean => currentFormat.supportedCodecs?.includes(opt.value) ?? false);
     }, [currentFormat]);
 
-    // 当前编码器值，如果不在支持列表中则使用第一个支持的
-    const currentCodecValue: string | undefined = React.useMemo(() => {
+    // 当前编码器值，与后端 resolveAudioEncoding 同步：容器不接受存储值时显示容器实际会用的默认编码器
+    const currentCodecValue: string | undefined = React.useMemo((): string | undefined => {
         const allowedValues: string[] = filteredCodecOptions.map((opt): string => opt.value);
 
-        if (mediaInfo.audioParams.codec && allowedValues.includes(mediaInfo.audioParams.codec))
-            return mediaInfo.audioParams.codec;
-        return allowedValues[0] ?? mediaInfo.audioParams.codec;
-    }, [filteredCodecOptions, mediaInfo.audioParams.codec]);
+        return resolveEffectiveCodec(mediaInfo.optFormat, 'audio', mediaInfo.audioParams.codec, allowedValues);
+    }, [filteredCodecOptions, mediaInfo.optFormat, mediaInfo.audioParams.codec]);
 
     const open = (): void => {
         setVisible(!visible);
@@ -64,7 +73,48 @@ const ATOptions: ForwardRefExoticComponent<IATOptionsProps & React.RefAttributes
 
     // 当前声道数
     const currentChannels: number = mediaInfo.audioParams?.channels ?? 2;
-    const isMono: boolean = currentChannels === 1;
+
+    // 源文件参数限制可选档位，并作为“原始”档回填的值
+    const sourceParams = React.useMemo(
+        (): ReturnType<typeof extractSourceMediaParams> => extractSourceMediaParams(mediaInfo),
+        [mediaInfo]
+    );
+
+    // 编码器能力约束随当前编码器/采样率/声道联动（vorbis 的码率天花板依赖采样率）
+    const audioEncoderLimits = React.useMemo(
+        (): IAudioEncoderLimits => ({
+            codec: currentCodecValue,
+            sampleRate: mediaInfo.audioParams.sampleRate,
+            channels: mediaInfo.audioParams.channels
+        }),
+        [currentCodecValue, mediaInfo.audioParams.sampleRate, mediaInfo.audioParams.channels]
+    );
+
+    const audioBitrateOptions: IMediaOption[] = React.useMemo(
+        (): IMediaOption[] => getAvailableAudioBitrateOptions(sourceParams.audioBitrate, audioEncoderLimits),
+        [sourceParams.audioBitrate, audioEncoderLimits]
+    );
+    const sampleRateOptions: IMediaOption[] = React.useMemo(
+        (): IMediaOption[] => getAvailableSampleRateOptions(sourceParams.sampleRate, currentCodecValue),
+        [sourceParams.sampleRate, currentCodecValue]
+    );
+    const channelOptions: IMediaOption[] = React.useMemo(
+        (): IMediaOption[] => getAvailableChannelOptions(sourceParams.channels),
+        [sourceParams.channels]
+    );
+
+    const currentBitrateValue: string = React.useMemo(
+        (): string => resolveOptionValue(audioBitrateOptions, mediaInfo.audioParams.bitrate, sourceParams.audioBitrate),
+        [audioBitrateOptions, mediaInfo.audioParams.bitrate, sourceParams.audioBitrate]
+    );
+    const currentSampleRateValue: string = React.useMemo(
+        (): string => resolveOptionValue(sampleRateOptions, mediaInfo.audioParams.sampleRate, sourceParams.sampleRate),
+        [sampleRateOptions, mediaInfo.audioParams.sampleRate, sourceParams.sampleRate]
+    );
+    const currentChannelValue: string = React.useMemo(
+        (): string => resolveOptionValue(channelOptions, currentChannels, sourceParams.channels),
+        [channelOptions, currentChannels, sourceParams.channels]
+    );
 
     const handleChannelsChange = (channels: number): void => {
         // 只在从立体声切换到单声道时弹出确认框
@@ -145,49 +195,62 @@ const ATOptions: ForwardRefExoticComponent<IATOptionsProps & React.RefAttributes
                             <div className={'task-options-item'}>
                                 <Label>{t('mediaFile.bitRate')}</Label>
                                 <Select
-                                    value={mediaInfo.audioParams.bitrate}
+                                    value={currentBitrateValue}
                                     onChange={(_, data): void => {
                                         changeEvent({
                                             audioParams: {
                                                 ...mediaInfo.audioParams,
-                                                bitrate: data.value
+                                                bitrate: data.value === ORIGINAL_OPTION_VALUE
+                                                    ? sourceParams.audioBitrate
+                                                    : data.value
                                             }
                                         });
                                     }}
                                 >
-                                    <option label="96 kbps" value="96k"/>
-                                    <option label="128 kbps" value="128k"/>
-                                    <option label="192 kbps" value="192k"/>
-                                    <option label="320 kbps" value="320k"/>
+                                    {
+                                        audioBitrateOptions.map((i): React.JSX.Element =>
+                                            <option label={t(i.label)} value={i.value} key={i.value}/>
+                                        )
+                                    }
                                 </Select>
                             </div>
                             <div className={'task-options-item'}>
                                 <Label>{t('mediaFile.samplingRate')}</Label>
                                 <Select
-                                    value={mediaInfo.audioParams.sampleRate?.toString()}
+                                    value={currentSampleRateValue}
                                     onChange={(_, data): void => {
                                         changeEvent({
                                             audioParams: {
                                                 ...mediaInfo.audioParams,
-                                                sampleRate: Number(data.value)
+                                                sampleRate: data.value === ORIGINAL_OPTION_VALUE
+                                                    ? sourceParams.sampleRate
+                                                    : Number(data.value)
                                             }
                                         });
                                     }}
                                 >
-                                    <option label="44.1 kHz" value="44100"/>
-                                    <option label="48 kHz" value="48000"/>
+                                    {
+                                        sampleRateOptions.map((i): React.JSX.Element =>
+                                            <option label={t(i.label)} value={i.value} key={i.value}/>
+                                        )
+                                    }
                                 </Select>
                             </div>
                             <div className={'task-options-item'}>
                                 <Label>{t('mediaFile.channels')}</Label>
                                 <Select
-                                    value={isMono ? '1' : '2'}
+                                    value={currentChannelValue}
                                     onChange={(_, data): void => {
-                                        handleChannelsChange(Number(data.value));
+                                        handleChannelsChange(data.value === ORIGINAL_OPTION_VALUE
+                                            ? sourceParams.channels ?? currentChannels
+                                            : Number(data.value));
                                     }}
                                 >
-                                    <option label={t('mediaFile.channelsStereo')} value="2"/>
-                                    <option label={t('mediaFile.channelsMono')} value="1"/>
+                                    {
+                                        channelOptions.map((i): React.JSX.Element =>
+                                            <option label={t(i.label)} value={i.value} key={i.value}/>
+                                        )
+                                    }
                                 </Select>
                             </div>
                         </div>
