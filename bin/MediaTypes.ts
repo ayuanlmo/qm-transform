@@ -647,6 +647,25 @@ export const CHECKPOINT_CONTAINERS: ReadonlySet<string> = new Set(
         .map((definition): string => definition.name)
 );
 
+/** 目标容器是否接受该音频编码（UI 名或 FFmpeg 编码器名均可）；用于决定压缩跨容器时流拷贝还是转码。 */
+export const containerAcceptsAudioCodec = (container: string, codec: string, kind: MediaKind = 'video'): boolean => {
+    const normalized: string = getOutputContainer(container, kind) ?? container.toLowerCase().replace(/^\./, '');
+    const definition: IMediaFormatDefinition | undefined = mediaFormatDefinitions.find(
+        (item): boolean => item.kind === kind && item.name === normalized
+    );
+    const rule: IAudioEncodingRule | undefined = definition?.audioEncoding;
+
+    if (!rule) return false;
+
+    const alias: string | undefined = AUDIO_CODEC_ALIAS[codec];
+
+    if (rule.forceCodec) return codec === rule.forceCodec || alias === rule.forceCodec;
+
+    return (rule.acceptedCodecs ?? []).some(
+        (accepted): boolean => accepted === codec || accepted === alias
+    );
+};
+
 /** 前端编码名称到 FFmpeg 编码器名称的映射；未列出的名称按原名透传。 */
 export const AUDIO_CODEC_ALIAS: Readonly<Record<string, string>> = {
     mp3: 'libmp3lame',
@@ -686,6 +705,98 @@ export const audioOnlyEncodingRules: Readonly<Record<string, IAudioEncodingRule>
 export const videoAudioEncodingRules: Readonly<Record<string, IAudioEncodingRule>> = audioEncodingRules('video');
 
 /**
+ * ffprobe 的 bit_rate 是不带单位的 bps（如 "128000"），而 fluent-ffmpeg 会给纯数字补 'k'，
+ * 透传会变成 -b:a 128000k。这里把 ≥1000 的纯数字视为 bps 换算成 kbps，其余原样保留。
+ */
+const normalizeAudioBitrateUnit = (bitrate: string): string => {
+    if (!/^\d+$/.test(bitrate)) return bitrate;
+
+    const bps: number = Number(bitrate);
+
+    return bps >= 1000 ? `${Math.round(bps / 1000)}k` : bitrate;
+};
+
+// lib opus 仅支持这些采样率；界面/源文件给 44.1kHz 时不开编码器
+const OPUS_SAMPLE_RATES: readonly number[] = [8000, 12000, 16000, 24000, 48000] as const;
+// lib mp3lame 只接受离散采样率
+const MP3_SAMPLE_RATES: readonly number[] = [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000] as const;
+
+// 向上取最近的可选档（不丢带宽），没有更大的档就取最大档。
+const snapSampleRateUp = (rates: readonly number[], rate: number): number =>
+    rates.find((candidate: number): boolean => candidate >= rate) ?? rates[rates.length - 1];
+
+// lib vorbis 管理码率模式的天花板随采样率分档且不按比例缩放
+// 这里取各档实测安全值，按声道数线性放大。
+const VORBIS_MAX_KBPS_PER_CHANNEL: readonly (readonly [number, number])[] = [
+    [12000, 32],
+    [22050, 64],
+    [32000, 88],
+    [44100, 160],
+    [Infinity, 250]
+] as const;
+
+const vorbisMaxKbps = (rate: number, channels: number): number => {
+    const perChannel: number = VORBIS_MAX_KBPS_PER_CHANNEL.find(([ceiling]): boolean => rate < ceiling)?.[1] ?? 250;
+
+    // lib vorbis 总码率天花板 500k（实测 44.1k 双声道 500k 可过、600k 失败）
+    return Math.min(500, perChannel * channels);
+};
+
+const parseKbps = (bitrate?: string): number | undefined => {
+    const match: RegExpMatchArray | null = bitrate?.trim().toLowerCase().match(/^(\d+(?:\.\d+)?)([km]?)$/) ?? null;
+
+    if (!match) return undefined;
+
+    const value: number = Number(match[1]);
+
+    return match[2] === 'm' ? value * 1000 : value;
+};
+
+/**
+ * 归一化采样率和码率到目标编码器可接受的范围。
+ * 编码器对参数有硬约束（lib opus 只认 8/12/16/24/48kHz、lib vorbis 码率天花板随采样率分档等），
+ * 界面选的或源文件带的越界参数会让 FFmpeg 直接打不开编码器。
+ */
+export const normalizeAudioOutputParams = (
+    codec: string | undefined,
+    bitrate: string | undefined,
+    sampleRate: number | undefined,
+    channels: number | undefined
+): { bitrate?: string; sampleRate?: number } => {
+    const name: string = codec ? (AUDIO_CODEC_ALIAS[codec.toLowerCase()] ?? codec).toLowerCase() : '';
+    const channelCount: number = channels && channels > 0 ? channels : 2;
+
+    let normalizedRate: number | undefined = sampleRate;
+    let normalizedBitrate: string | undefined = bitrate;
+
+    if (sampleRate && sampleRate > 0) {
+        if (name === 'libopus')
+            normalizedRate = snapSampleRateUp(OPUS_SAMPLE_RATES, sampleRate);
+        else if (name === 'libmp3lame')
+            normalizedRate = snapSampleRateUp(MP3_SAMPLE_RATES, sampleRate);
+        else if (name === 'libvorbis' && sampleRate > 50000)
+            normalizedRate = 48000;
+        else if (name === 'wmav2' && sampleRate > 48000)
+            normalizedRate = 48000;
+    }
+
+    const kbps: number | undefined = parseKbps(bitrate);
+
+    if (kbps !== undefined && kbps > 0) {
+        const cap: number | undefined = name === 'libopus'
+            ? 510
+            : name === 'libvorbis'
+                ? vorbisMaxKbps(sampleRate ?? 48000, channelCount)
+                : undefined;
+
+        if (cap !== undefined && kbps > cap)
+            normalizedBitrate = `${cap}k`;
+    }
+
+    return {bitrate: normalizedBitrate, sampleRate: normalizedRate};
+};
+
+/**
  * 归一化最终写入 FFmpeg 的音频编码器和码率。
  * 固定编码器优先；否则只接受容器白名单中的 UI 名称或 FFmpeg 名称。
  */
@@ -710,7 +821,39 @@ export const resolveAudioEncoding = (
         codec = accepted ? AUDIO_CODEC_ALIAS[normalizedCodec] ?? normalizedCodec : rule.defaultCodec;
     }
 
-    return {codec, bitrate: bitrate || rule.defaultBitrate};
+    return {codec, bitrate: bitrate ? normalizeAudioBitrateUnit(bitrate) : rule.defaultBitrate};
+};
+
+/**
+ * 后端实际会采用的 UI 编码器名。容器的 forceCodec/defaultCodec 优先于用户选择的无效值，
+ * 界面显示与码率/采样率约束必须用这个结果，否则会出现“界面显示 OPUS、后端实际用 Vorbis”。
+ */
+export const getEffectiveAudioCodec = (
+    containerValue: string,
+    kind: MediaKind,
+    selectedCodec?: string
+): string => {
+    const encoder: string = resolveAudioEncoding(containerValue, selectedCodec, undefined, kind).codec;
+    const uiName: string | undefined = Object.keys(AUDIO_CODEC_ALIAS).find(
+        (name): boolean => AUDIO_CODEC_ALIAS[name] === encoder
+    );
+
+    return uiName ?? encoder;
+};
+
+/**
+ * 后端实际会采用的视频编码器（UI 名）。与 TransformVideo 的选择逻辑同源：
+ * 存储值受支持就用存储值；为空时按源是否 H265 选 hevc/h264；容器不支持则回退到容器的第一个编码器。
+ */
+export const getEffectiveVideoCodec = (
+    containerValue: string,
+    selectedCodec?: string,
+    isH265: boolean = false
+): string => {
+    const supported: string[] = getSupportedVideoCodecs(containerValue);
+    const preferred: string = (selectedCodec || (isH265 ? 'hevc' : 'h264')).toLowerCase();
+
+    return supported.includes(preferred) ? preferred : supported[0] ?? 'h264';
 };
 
 /** CPU 软件编码质量档位；original 不追加质量参数，保留源设置。 */

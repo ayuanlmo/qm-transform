@@ -154,3 +154,45 @@ describe('VTOptions audio codec capabilities', () => {
         expect(optionValues).not.toContain('aac');
     });
 });
+
+describe('VTOptions source-constrained options', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    const makeSourceMediaInfo = (): IMediaInfo => ({
+        ...makeMediaInfo('mp4'),
+        mediaInfo: {
+            streams: [
+                {codec_type: 'video', r_frame_rate: '30/1', bit_rate: '2500000'},
+                {codec_type: 'audio', bit_rate: '128000', sample_rate: 44100, channels: 2}
+            ]
+        } as unknown as IMediaInfo['mediaInfo'],
+        videoParams: {codec: 'h264', fps: 30, bitrate: '2500000'},
+        audioParams: {codec: 'aac', bitrate: '128000', sampleRate: 44100}
+    } as IMediaInfo);
+
+    it('hides fps and bitrate options above the source values', () => {
+        renderOptions(makeSourceMediaInfo());
+
+        const optionValues = screen.getAllByRole('option').map((option): string | null => option.getAttribute('value'));
+
+        expect(optionValues).toContain('original');
+        expect(optionValues).toContain('24');
+        expect(optionValues).toContain('30');
+        expect(optionValues).not.toContain('60');
+        expect(optionValues).toContain('2000k');
+        expect(optionValues).not.toContain('5000k');
+        expect(optionValues).not.toContain('320k');
+    });
+
+    it('writes the source value back when original is selected', () => {
+        renderOptions(makeSourceMediaInfo());
+
+        fireEvent.change(screen.getAllByRole('combobox')[7], {target: {value: 'original'}});
+
+        expect(mocks.onUpdate).toHaveBeenCalledWith(expect.objectContaining({
+            videoParams: expect.objectContaining({fps: 30})
+        }));
+    });
+});

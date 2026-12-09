@@ -6,6 +6,8 @@ import {useTranslation} from "react-i18next";
 import {useDispatch, useSelector} from "react-redux";
 import {RootState} from "../../store";
 import {getAvailableResolutions} from "../VT/const";
+import {getFormatChangePatch} from "../../const/mediaOptions";
+import {getEffectiveVideoCodec} from "../../../bin/MediaTypes";
 import type {IVTBatchState} from "../../store/VTTStore";
 import {
     updateCurrentVTTaskItem,
@@ -39,15 +41,18 @@ const VTTaskListFooter: React.FC = (): React.JSX.Element => {
     const handleBatchFormatChange = (formatName: string): void => {
         setBatchFormat(formatName);
 
-        // 批量更新所有任务的目标格式
+        // 批量更新所有任务的目标格式，视频/音频编码器一并归一化写回（容器变了旧 codec 可能不被接受）
         currentVTTask.forEach((task: IMediaInfo): void => {
             dispatch(updateCurrentVTTaskItem({
                 id: task.id,
-                changes: {
-                    optFormat: formatName
-                }
+                changes: getFormatChangePatch(formatName, 'video', task)
             }));
         });
+
+        // 本地批量编码器选择同样跟着新容器归一化
+        if (batchCodec) {
+            setBatchCodec(getEffectiveVideoCodec(formatName, batchCodec));
+        }
     };
 
     const handleBatchCodecChange = (codec: string): void => {

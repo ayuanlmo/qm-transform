@@ -6,7 +6,7 @@ import Media from "./Media";
 import {getLocalConfigAsMain} from "./Conf";
 import taskManager from "./TaskManager";
 import {IResumeSegment, toSeconds} from "./TaskSegments";
-import {getOutputContainer, resolveAudioEncoding} from "./MediaTypes";
+import {getOutputContainer, normalizeAudioOutputParams, resolveAudioEncoding} from "./MediaTypes";
 import Logger from "../lib/Logger";
 
 class TransformAudio {
@@ -176,20 +176,27 @@ class TransformAudio {
             'audio'
         );
         const codec: string = encoding.codec;
-        const bitrate: string | undefined = encoding.bitrate;
         const sampleRate: number | undefined = media.audioParams?.sampleRate;
         let channels: number | undefined = media.audioParams?.channels;
 
         if (!channels)
             channels = 2;
 
+        // 编码器对采样率/码率有硬约束，越界参数会让 ffmpeg 打不开编码器
+        const params: { bitrate?: string; sampleRate?: number } = normalizeAudioOutputParams(
+            codec,
+            encoding.bitrate,
+            sampleRate,
+            channels
+        );
+
         // 实际写入 FFmpeg 参数
         if (codec)
             ffmpegCommand.audioCodec(codec);
-        if (bitrate)
-            ffmpegCommand.audioBitrate(bitrate);
-        if (sampleRate)
-            ffmpegCommand.audioFrequency(sampleRate);
+        if (params.bitrate)
+            ffmpegCommand.audioBitrate(params.bitrate);
+        if (params.sampleRate)
+            ffmpegCommand.audioFrequency(params.sampleRate);
         if (channels)
             ffmpegCommand.audioChannels(channels);
     }

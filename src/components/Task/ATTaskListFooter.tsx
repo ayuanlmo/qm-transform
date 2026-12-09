@@ -17,6 +17,7 @@ import {
 import {sendIpcMessage} from "../../bin/IPC";
 import {useMainEventListener} from "../../bin/Hooks";
 import {audioCodecOptions, audioFormatType, IFormatType} from "../../const/formatType";
+import {getFormatChangePatch} from "../../const/mediaOptions";
 
 const ATTaskListFooter: React.FC = (): React.JSX.Element => {
     const {t} = useTranslation();
@@ -65,40 +66,22 @@ const ATTaskListFooter: React.FC = (): React.JSX.Element => {
     const handleBatchFormatChange = (formatName: string): void => {
         setBatchFormat(formatName);
 
-        // 获取新格式支持的编码器
-        const newFormat: IFormatType | undefined = audioFormatType.find(
-            (item: IFormatType): boolean => item.name === formatName
-        );
-        const supportedCodecs: string[] | undefined = newFormat?.supportedCodecs;
-        const defaultCodec: string | undefined = supportedCodecs && supportedCodecs.length > 0 ? supportedCodecs[0] : undefined;
+        // 批量更新所有任务的目标格式，音频编码器一并归一化写回（与后端 resolveAudioEncoding 同源）
+        const firstTask: IMediaInfo | undefined = currentATTask[0];
+        const effectiveCodec: string | undefined = firstTask
+            ? getFormatChangePatch(formatName, 'audio', firstTask).audioParams?.codec
+            : undefined;
 
-        // 批量更新所有任务的目标格式和编码器
         currentATTask.forEach((task: IMediaInfo): void => {
-            const currentCodec: string | undefined = task.audioParams?.codec;
-            let nextCodec: string | undefined = currentCodec;
-
-            // 如果当前编码器不支持新格式，切换到第一个支持的编码器
-            if (supportedCodecs && supportedCodecs.length > 0) {
-                if (!currentCodec || !supportedCodecs.includes(currentCodec)) {
-                    nextCodec = defaultCodec;
-                }
-            }
-
             dispatch(updateCurrentATTaskItem({
                 id: task.id,
-                changes: {
-                    optFormat: formatName,
-                    audioParams: {
-                        ...task.audioParams,
-                        codec: nextCodec
-                    }
-                }
+                changes: getFormatChangePatch(formatName, 'audio', task)
             }));
         });
 
         // 更新批量编码器选择
-        if (defaultCodec) {
-            setBatchCodec(defaultCodec);
+        if (effectiveCodec) {
+            setBatchCodec(effectiveCodec);
         }
     };
 
