@@ -23,8 +23,11 @@ const hasTaskInProgressSelector = (state: RootState): boolean => {
     const compressProcessing: boolean = state.videoCompress.currentVideoCompressTask.some(
         (t: IMediaInfo) => t.status === 'processing' || t.status === 'paused'
     );
+    const extractionProcessing: boolean = state.audioExtraction.currentAudioExtractionTask.some(
+        (t: IMediaInfo) => t.status === 'processing' || t.status === 'paused'
+    );
 
-    return atProcessing || vtProcessing || compressProcessing;
+    return atProcessing || vtProcessing || compressProcessing || extractionProcessing;
 };
 
 const App: React.FC = (): React.JSX.Element => {

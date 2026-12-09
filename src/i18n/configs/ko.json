@@ -27,6 +27,7 @@
   "systemMessage": "시스템 메시지",
   "systemSetting": "설정",
   "menu": {
+    "audioExtraction": "오디오 추출",
     "videoTransform": "비디오 형식 변환",
     "audioTransform": "오디오 형식 변환",
     "videoConcat": "비디오 병합",
@@ -200,6 +201,7 @@
     "mute": "음소거",
     "codec": "코덱",
     "optionsLabel": "옵션",
+    "originalOption": "원본",
     "noAudioConfirmTitle": "무음으로 설정하시겠습니까?",
     "noAudioConfirmMessage": "「무음」을 활성화하면 이 미디어 파일에 포함된 모든 오디오 트랙이 변환 시 제거됩니다. 출력 결과에 영향을 줄 수 있습니다. 계속하시겠습니까?",
     "quality": {
@@ -270,11 +272,18 @@
     "hide": "최소화",
     "closeMessage": "정말 닫으시겠습니까?"
   },
+  "audioExtraction": {
+    "noAudioTrack": "{{name}}에 오디오 트랙이 없습니다",
+    "notVideo": "동영상을 가져오세요",
+    "lossless": "무손실 추출",
+    "losslessHint": "소스 코덱과 동일하여 무손실로 출력됩니다",
+    "startAll": "모두 추출",
+    "stopAll": "모두 중지"
+  },
   "videoCompress": {
     "compressionRate": "압축률",
     "rateValue": "{{rate}}% · CRF {{crf}}",
     "hint": "값이 높을수록 더 강하게 압축합니다. 실제 파일 크기는 영상 내용, 인코더, 오디오 트랙에 따라 달라집니다.",
-    "outputSameFormat": "출력: 원본 형식, 해상도, 오디오 유지",
     "startAll": "모두 압축",
     "stopAll": "모두 중지"
   },

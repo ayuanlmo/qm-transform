@@ -28,6 +28,7 @@
   "systemMessage": "系统消息",
   "systemSetting": "设置",
   "menu": {
+    "audioExtraction": "音频提取",
     "videoTransform": "视频格式转换",
     "audioTransform": "音频格式转换",
     "videoConcat": "视频合并",
@@ -206,6 +207,7 @@
     "mute": "静音",
     "codec": "编解码器",
     "optionsLabel": "选项",
+    "originalOption": "原始",
     "noAudioConfirmTitle": "开启无音频？",
     "noAudioConfirmMessage": "开启“无音频”后，将会在转码时删除该媒体文件中的所有音频轨道，此操作会影响导出文件的最终效果。是否继续？",
     "quality": {
@@ -276,11 +278,18 @@
     "hide": "最小化",
     "closeMessage": "你确定要关闭吗？"
   },
+  "audioExtraction": {
+    "noAudioTrack": "「{{name}}」不存在音频轨道",
+    "notVideo": "请导入视频文件",
+    "lossless": "无损抽取",
+    "losslessHint": "与源编码一致，将无损输出",
+    "startAll": "全部提取",
+    "stopAll": "停止全部"
+  },
   "videoCompress": {
     "compressionRate": "压缩率",
     "rateValue": "{{rate}}% · CRF {{crf}}",
     "hint": "数值越高压缩越强，实际文件大小取决于视频内容、编码器和音轨。",
-    "outputSameFormat": "输出：保持源格式、分辨率与音轨",
     "startAll": "全部压缩",
     "stopAll": "停止全部"
   },

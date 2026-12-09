@@ -76,6 +76,7 @@ export const RENDERER_SEND_CHANNELS = [
     'main:on:task-create:audio-media-transform',
     'main:on:task-create:video-media-transform',
     'main:on:task-create:video-compress',
+    'main:on:task-create:audio-extract',
     'main:on:task-create:video-concat',
     'main:on:task-pause',
     'main:on:task-resume',

@@ -27,6 +27,7 @@
   "systemMessage": "Systemnachricht",
   "systemSetting": "Einstellungen",
   "menu": {
+    "audioExtraction": "Audioextraktion",
     "videoTransform": "Videoformat konvertieren",
     "audioTransform": "Audioformat konvertieren",
     "videoConcat": "Videos zusammenfügen",
@@ -200,6 +201,7 @@
     "mute": "Stumm",
     "codec": "Codec",
     "optionsLabel": "Optionen",
+    "originalOption": "Original",
     "noAudioConfirmTitle": "\"Kein Audio\" aktivieren?",
     "noAudioConfirmMessage": "Wenn \"Kein Audio\" aktiviert ist, werden beim Transkodieren alle Audiospuren dieser Mediendatei entfernt. Dies wirkt sich auf das Endergebnis aus. Möchten Sie fortfahren?",
     "quality": {
@@ -270,11 +272,18 @@
     "hide": "Minimieren",
     "closeMessage": "Möchten Sie wirklich schließen?"
   },
+  "audioExtraction": {
+    "noAudioTrack": "{{name}} enthält keine Audiospur",
+    "notVideo": "Bitte Videodateien importieren",
+    "lossless": "Verlustfreie Extraktion",
+    "losslessHint": "Entspricht dem Quellcodec, die Ausgabe ist verlustfrei",
+    "startAll": "Alle extrahieren",
+    "stopAll": "Alle stoppen"
+  },
   "videoCompress": {
     "compressionRate": "Komprimierungsrate",
     "rateValue": "{{rate}}% · CRF {{crf}}",
     "hint": "Höhere Werte komprimieren stärker. Die tatsächliche Dateigröße hängt vom Videoinhalt, Encoder und den Audiospuren ab.",
-    "outputSameFormat": "Ausgabe: Quellformat, Auflösung und Audio beibehalten",
     "startAll": "Alle komprimieren",
     "stopAll": "Alle stoppen"
   },

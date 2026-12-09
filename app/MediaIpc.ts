@@ -10,6 +10,8 @@ import {toAppTempFileURL} from "../bin/AppTempFileProtocol";
 interface IGetMediaInfo {
     id: string;
     path: string;
+    /** 封面生成方式；'waveform' 强制生成音频波形（音频提取页对视频也要波形封面） */
+    coverType?: 'waveform';
 }
 
 /**
@@ -42,7 +44,7 @@ export class MediaIpcMainHandles {
         const medias = [];
 
         for (const mediaFile of files) {
-            const {id, path: fullPath} = mediaFile ?? ({} as IGetMediaInfo);
+            const {id, path: fullPath, coverType} = mediaFile ?? ({} as IGetMediaInfo);
             const baseName: string = fullPath ? basename(fullPath) : '';
 
             ctx.reply('main:on:media-info:pending', {id, baseName});
@@ -51,11 +53,13 @@ export class MediaIpcMainHandles {
                 const mediaInfo: FfprobeData = await Ffmpeg.getMediaInfo(fullPath, ctx);
                 const isVideo: boolean = Media.targetIs(mediaInfo, 'video');
                 const isAudio: boolean = Media.targetIs(mediaInfo, 'audio');
-                const cover: string = isVideo
-                    ? await Ffmpeg.getVideoMediaFirstFrame(fullPath, ctx).catch((): string => '')
-                    : isAudio
-                        ? await Ffmpeg.getAudioVisualizationDiagram(fullPath, ctx).catch((): string => '')
-                        : '';
+                const cover: string = coverType === 'waveform'
+                    ? await Ffmpeg.getAudioVisualizationDiagram(fullPath, ctx).catch((): string => '')
+                    : isVideo
+                        ? await Ffmpeg.getVideoMediaFirstFrame(fullPath, ctx).catch((): string => '')
+                        : isAudio
+                            ? await Ffmpeg.getAudioVisualizationDiagram(fullPath, ctx).catch((): string => '')
+                            : '';
 
                 medias.push({
                     cover: cover ? toAppTempFileURL(cover) : '',

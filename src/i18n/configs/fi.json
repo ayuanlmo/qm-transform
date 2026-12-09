@@ -27,6 +27,7 @@
   "systemMessage": "Järjestelmäviesti",
   "systemSetting": "Asetukset",
   "menu": {
+    "audioExtraction": "Äänen erottaminen",
     "videoTransform": "Videon muuntaminen",
     "audioTransform": "Äänen muuntaminen",
     "videoConcat": "Yhdistä videot",
@@ -200,6 +201,7 @@
     "mute": "Mykistä",
     "codec": "Koodekki",
     "optionsLabel": "Valinnat",
+    "originalOption": "Alkuperäinen",
     "noAudioConfirmTitle": "Ota käyttöön \"Ei ääntä\"?",
     "noAudioConfirmMessage": "Kun \"Ei ääntä\" on käytössä, tämän mediatiedoston kaikki ääniraidat poistetaan muunnoksen aikana. Tämä vaikuttaa lopulliseen tulokseen. Haluatko jatkaa?",
     "quality": {
@@ -270,11 +272,18 @@
     "hide": "Pienennä",
     "closeMessage": "Haluatko varmasti sulkea?"
   },
+  "audioExtraction": {
+    "noAudioTrack": "{{name}}: ääniraitaa ei ole",
+    "notVideo": "Tuo videotiedostoja",
+    "lossless": "Häviötön erottaminen",
+    "losslessHint": "Vastaa lähdekoodekkia, tuote on häviötön",
+    "startAll": "Erota kaikki",
+    "stopAll": "Pysäytä kaikki"
+  },
   "videoCompress": {
     "compressionRate": "Pakkaussuhde",
     "rateValue": "{{rate}}% · CRF {{crf}}",
     "hint": "Suuremmat arvot pakkaavat voimakkaammin. Todellinen tiedostokoko riippuu videosisällöstä, enkooderista ja ääniraidoista.",
-    "outputSameFormat": "Tuloste: säilytä lähdemuoto, resoluutio ja ääni",
     "startAll": "Pakkaa kaikki",
     "stopAll": "Pysäytä kaikki"
   },
