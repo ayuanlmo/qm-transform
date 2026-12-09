@@ -2,10 +2,9 @@ import * as React from "react";
 import {useState} from "react";
 import {useTranslation} from "react-i18next";
 import Dialog from "../FluentTemplates/Dialog";
-import {Tab, TabList} from "@fluentui/react-components";
+import {Accordion, AccordionHeader, AccordionItem, AccordionPanel} from "@fluentui/react-components";
 import ThemeSetting from "./ThemeSetting";
 import OutputSetting from "./OutputSetting";
-import YExtendTemplate from "../YExtendTemplate";
 import PlayerSetting from "./PlayerSetting";
 import OtherSetting from "./OtherSetting";
 import {useMainEventListener} from "../../bin/Hooks";
@@ -13,7 +12,6 @@ import {useMainEventListener} from "../../bin/Hooks";
 const SystemSetting: React.FC = (): React.JSX.Element => {
     const {t} = useTranslation();
     const [openSettingWindow, setOpenSettingWindow] = useState(false);
-    const [tabSelected, setTabSelected] = useState(1);
 
     const openSettingWindowHandler = (): void => {
         setOpenSettingWindow(!openSettingWindow);
@@ -30,45 +28,35 @@ const SystemSetting: React.FC = (): React.JSX.Element => {
                 open={openSettingWindow}
                 onClose={(): void => openSettingWindowHandler()}
                 surface={
-                    <div>
-                        <div className={'system-setting-tab animated slideInDown'}>
-                            <TabList
-                                className={'system-setting-tab-list'}
-                                defaultSelectedValue={tabSelected}
-                                onTabSelect={(event: any, {value}: any) => {
-                                    setTabSelected(value);
-                                }}
-                            >
-                                <Tab className={'system-setting-tab-item'} value={1} title={t('themeSetting.label')}>
-                                    {t('themeSetting.label')}
-                                </Tab>
-                                <Tab className={'system-setting-tab-item'} value={2} title={t('outputSetting.label')}>
-                                    {t('outputSetting.label')}
-                                </Tab>
-                                <Tab className={'system-setting-tab-item'} value={3} title={t('playerSetting.label')}>
-                                    {t('playerSetting.label')}
-                                </Tab>
-                                <Tab className={'system-setting-tab-item'} value={4} title={t('otherSetting.label')}>
-                                    {t('otherSetting.label')}
-                                </Tab>
-                            </TabList>
-                        </div>
-                        <div style={{
-                            maxHeight: '400px'
-                        }}>
-                            <YExtendTemplate show={tabSelected === 1}>
-                                <ThemeSetting/>
-                            </YExtendTemplate>
-                            <YExtendTemplate show={tabSelected === 2}>
-                                <OutputSetting/>
-                            </YExtendTemplate>
-                            <YExtendTemplate show={tabSelected === 3}>
-                                <PlayerSetting/>
-                            </YExtendTemplate>
-                            <YExtendTemplate show={tabSelected === 4}>
-                                <OtherSetting/>
-                            </YExtendTemplate>
-                        </div>
+                    <div style={{
+                        maxHeight: '500px'
+                    }}>
+                        <Accordion defaultOpenItems="1">
+                            <AccordionItem value="1">
+                                <AccordionHeader>{t('themeSetting.label')}</AccordionHeader>
+                                <AccordionPanel>
+                                    <ThemeSetting/>
+                                </AccordionPanel>
+                            </AccordionItem>
+                            <AccordionItem value="2">
+                                <AccordionHeader>{t('outputSetting.label')}</AccordionHeader>
+                                <AccordionPanel>
+                                    <OutputSetting/>
+                                </AccordionPanel>
+                            </AccordionItem>
+                            <AccordionItem value="3">
+                                <AccordionHeader>{t('playerSetting.label')}</AccordionHeader>
+                                <AccordionPanel>
+                                    <PlayerSetting/>
+                                </AccordionPanel>
+                            </AccordionItem>
+                            <AccordionItem value="4">
+                                <AccordionHeader>{t('otherSetting.label')}</AccordionHeader>
+                                <AccordionPanel>
+                                    <OtherSetting/>
+                                </AccordionPanel>
+                            </AccordionItem>
+                        </Accordion>
                     </div>
                 }/>
             <div
