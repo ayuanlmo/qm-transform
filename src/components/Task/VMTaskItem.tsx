@@ -6,6 +6,7 @@ import {CSS} from "@dnd-kit/utilities";
 import YExtendTemplate from "../YExtendTemplate";
 import {sendIpcMessage} from "../../bin/IPC";
 import DragHandleIcon from "../VM/DragHandleIcon";
+import MediaDetails from "./MediaDetails";
 
 export interface IVideoConcatTaskItemProps {
     data: IMediaInfo;
@@ -45,6 +46,7 @@ const VMTaskItem: React.FC<IVideoConcatTaskItemProps> = (props: IVideoConcatTask
             <YExtendTemplate show={data.isH265}>
                 <Tag selected size="extra-small">h265</Tag>
             </YExtendTemplate>
+            <MediaDetails data={data}/>
         </React.Fragment>;
 
     const infoBlock: React.JSX.Element =
