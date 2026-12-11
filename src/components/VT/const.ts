@@ -24,14 +24,6 @@ export const pixelFormatOptions = [
     {value: 'yuv444p', label: 'mediaFile.pixelFormat.yuv444p'}
 ];
 
-export const videoBitrateOptions = [
-    {value: '500k', label: 'mediaFile.videoBitrate.veryLow'},
-    {value: '1000k', label: 'mediaFile.videoBitrate.low'},
-    {value: '2000k', label: 'mediaFile.videoBitrate.medium'},
-    {value: '5000k', label: 'mediaFile.videoBitrate.high'},
-    {value: '8000k', label: 'mediaFile.videoBitrate.veryHigh'}
-];
-
 // 标准分辨率列表（从高到低）
 export interface IResolutionOption {
     width: number;
@@ -126,4 +118,27 @@ export function getAvailableResolutions(inputWidth: number, inputHeight: number)
     }
 
     return availableResolutions;
+}
+
+/**
+ * 当前目标分辨率映射到选项 value：与原始一致（或未设置）时优先落“原始”档；
+ * 源分辨率恰为标准档时选项里没有 value='original' 的项，落到同尺寸档位而不是显示空白。
+ */
+export function resolveResolutionValue(
+    options: IResolutionOption[],
+    width: number | undefined,
+    height: number | undefined,
+    originWidth: number,
+    originHeight: number
+): string {
+    const isOriginal: boolean = !width || !height || width === originWidth && height === originHeight;
+
+    if (isOriginal) {
+        const original = options.find((res: IResolutionOption): boolean => res.value === 'original')
+            ?? options.find((res: IResolutionOption): boolean => res.width === originWidth && res.height === originHeight);
+
+        return original?.value ?? '';
+    }
+
+    return options.find((res: IResolutionOption): boolean => res.width === width && res.height === height)?.value ?? '';
 }

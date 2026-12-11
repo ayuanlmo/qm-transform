@@ -162,7 +162,7 @@ const VTTaskItem: React.FC<VTTaskItemProps> = (props: VTTaskItemProps): React.JS
             });
         }}
     />;
-    const extraDialogs: React.JSX.Element = <Dialog
+    const extraOptions: React.JSX.Element = <Dialog
         open={noAudioDialogOpen}
         title={t('mediaFile.noAudioConfirmTitle')}
         surface={
@@ -210,7 +210,7 @@ const VTTaskItem: React.FC<VTTaskItemProps> = (props: VTTaskItemProps): React.JS
                 headerTags={headerTags}
                 infoBlock={infoBlock}
                 optionsBlock={optionsBlock}
-                extraDialogs={extraDialogs}
+                extraOptions={extraOptions}
                 startLabel={t('mediaFile.options.startProcessing')}
                 inProgressLabel={t('mediaFile.options.inProgress')}
                 pauseLabel={t('mediaFile.options.pause')}
