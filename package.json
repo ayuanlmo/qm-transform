@@ -1,6 +1,6 @@
 {
   "name": "qm-transform",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "QM-Transform 现代化、开源的媒体格式转换工具",
   "main": "build/main.js",
   "private": false,
