@@ -22,6 +22,12 @@ export default [
         template: lazy(async () => ({default: (await import("../views/AudioTransform")).default}))
     },
     {
+        name: 'menu.audioExtraction',
+        path: '/audio-extraction',
+        icon: '/react-app-static/ico/audio-extraction.svg',
+        template: lazy(async () => ({default: (await import("../views/AudioExtraction")).default}))
+    },
+    {
         name: 'menu.videoConcat',
         path: '/video-concat',
         icon: '/react-app-static/ico/vide-concat.svg',

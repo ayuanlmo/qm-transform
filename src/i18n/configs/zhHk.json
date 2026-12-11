@@ -27,6 +27,7 @@
   "systemMessage": "系統訊息",
   "systemSetting": "設定",
   "menu": {
+    "audioExtraction": "音頻提取",
     "videoTransform": "影片格式轉換",
     "audioTransform": "音訊格式轉換",
     "videoConcat": "影片合併",
@@ -200,6 +201,7 @@
     "mute": "靜音",
     "codec": "編解碼器",
     "optionsLabel": "選項",
+    "originalOption": "原始",
     "noAudioConfirmTitle": "啟用無音訊？",
     "noAudioConfirmMessage": "啟用「無音訊」後，轉碼時會刪除此媒體檔案內的所有音訊軌道，這將影響輸出結果。確定要繼續嗎？",
     "quality": {
@@ -270,11 +272,18 @@
     "hide": "最小化",
     "closeMessage": "你確定要關閉嗎？"
   },
+  "audioExtraction": {
+    "noAudioTrack": "「{{name}}」不存在音訊軌道",
+    "notVideo": "請匯入影片檔",
+    "lossless": "無損擷取",
+    "losslessHint": "與來源編碼一致，將無損輸出",
+    "startAll": "全部擷取",
+    "stopAll": "停止全部"
+  },
   "videoCompress": {
     "compressionRate": "壓縮率",
     "rateValue": "{{rate}}% · CRF {{crf}}",
     "hint": "數值越高壓縮越強，實際檔案大小取決於影片內容、編碼器和音軌。",
-    "outputSameFormat": "輸出：保持來源格式、解析度與音軌",
     "startAll": "全部壓縮",
     "stopAll": "停止全部"
   },

@@ -7,6 +7,7 @@
 import {ipcMain, IpcMainEvent} from "electron";
 import TransformVideo from "../bin/TransformVideo";
 import TransformAudio from "../bin/TransformAudio";
+import ExtractAudio from "../bin/ExtractAudio";
 import ConcatVideo, {IConcatPayload} from "../bin/ConcatVideo";
 import taskManager from "../bin/TaskManager";
 import Logger from "../lib/Logger";
@@ -71,6 +72,22 @@ class TaskIpc {
         ipcMain.on('main:on:task-create:audio-media-transform', (ctx: IpcMainEvent, mediaInfo: IMediaInfo): void => {
             guard(ctx, mediaInfo?.id ?? '', mediaInfo?.baseName ?? '', mediaInfo?.fullPath ?? '', (): void => {
                 TransformAudio.transformAudioMedia(mediaInfo, ctx);
+            });
+        });
+        ipcMain.on('main:on:task-create:audio-extract', (ctx: IpcMainEvent, mediaInfo: IMediaInfo): void => {
+            guard(ctx, mediaInfo?.id ?? '', mediaInfo?.baseName ?? '', mediaInfo?.fullPath ?? '', (): void => {
+                if (!mediaInfo || typeof mediaInfo !== 'object')
+                    throw new Error('Invalid audio extraction task.');
+                if (typeof mediaInfo.id !== 'string' || !mediaInfo.id.trim())
+                    throw new Error('Audio extraction task ID is missing.');
+                if (typeof mediaInfo.fullPath !== 'string' || !mediaInfo.fullPath.trim() || !existsSync(mediaInfo.fullPath))
+                    throw new Error('The source video file does not exist.');
+                if (!mediaInfo.mediaInfo || !Media.targetIs(mediaInfo.mediaInfo, 'video'))
+                    throw new Error('The selected file is not a video.');
+                if (!(mediaInfo.mediaInfo.streams ?? []).some((stream): boolean => stream.codec_type === 'audio'))
+                    throw new Error('The selected file does not contain an audio stream.');
+
+                ExtractAudio.extractAudioMedia(mediaInfo, ctx);
             });
         });
         ipcMain.on('main:on:task-create:video-concat', (ctx: IpcMainEvent, payload: IConcatPayload): void => {

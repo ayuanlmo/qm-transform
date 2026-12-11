@@ -66,6 +66,7 @@ declare global {
         progress: number; // 进度（0-100）
         quality: MediaQuality;
         compressionRate?: number;
+        lossless?: boolean; // 音频提取：是否无损抽取（流拷贝）
         videoParams: VideoEncodingParams;
         audioParams: AudioEncodingParams;
     }

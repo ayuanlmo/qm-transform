@@ -28,6 +28,7 @@
   "systemMessage": "System Message",
   "systemSetting": "Settings",
   "menu": {
+    "audioExtraction": "Audio Extraction",
     "videoTransform": "Convert Video Format",
     "audioTransform": "Convert Audio Format",
     "videoConcat": "Merge Videos",
@@ -206,6 +207,7 @@
     "mute": "Mute",
     "codec": "Codec",
     "optionsLabel": "Options",
+    "originalOption": "Original",
     "noAudioConfirmTitle": "Enable No Audio?",
     "noAudioConfirmMessage": "After enabling \"No Audio\", all audio tracks of this media file will be removed during transcoding. This will affect the final output. Do you want to continue?",
     "quality": {
@@ -276,11 +278,18 @@
     "hide": "Minimize",
     "closeMessage": "Are you sure you want to close?"
   },
+  "audioExtraction": {
+    "noAudioTrack": "{{name}} has no audio track",
+    "notVideo": "Please import video files",
+    "lossless": "Lossless extraction",
+    "losslessHint": "Matches the source codec, output will be lossless",
+    "startAll": "Extract All",
+    "stopAll": "Stop All"
+  },
   "videoCompress": {
     "compressionRate": "Compression rate",
     "rateValue": "{{rate}}% · CRF {{crf}}",
     "hint": "Higher values compress more strongly. Actual file size depends on the video content, encoder, and audio tracks.",
-    "outputSameFormat": "Output: keep source format, resolution, and audio",
     "startAll": "Compress All",
     "stopAll": "Stop All"
   },

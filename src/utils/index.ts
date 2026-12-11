@@ -18,13 +18,17 @@ export const getUUID = (): string => {
     return qm.uuid.create();
 };
 
-export const generateMediaFileId = (files: string[]): { id: string; path: string }[] => {
-    const media: { id: string; path: string; }[] = [];
+export const generateMediaFileId = (
+    files: string[],
+    coverType?: 'waveform'
+): { id: string; path: string; coverType?: 'waveform' }[] => {
+    const media: { id: string; path: string; coverType?: 'waveform'; }[] = [];
 
     files.forEach((i: string) => {
         media.push({
             id: getUUID(),
-            path: i
+            path: i,
+            ...coverType ? {coverType} : {}
         });
     });
 
