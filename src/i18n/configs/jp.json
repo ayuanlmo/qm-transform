@@ -27,6 +27,7 @@
   "systemMessage": "システムメッセージ",
   "systemSetting": "設定",
   "menu": {
+    "audioExtraction": "音声抽出",
     "videoTransform": "動画形式変換",
     "audioTransform": "音声形式変換",
     "videoConcat": "動画結合",
@@ -42,7 +43,7 @@
     "hardwareDecoding": "ハードウェアデコード",
     "hardwareDecodingDesc": "ハードウェアデコードはGPUを使用して処理を高速化し、CPUの負担を軽減します。",
     "gpuDecoderMethod": "GPUデコーダー方式",
-     "gpuDecoderMethodDesc": "ハードウェアおよびドライバが正常に動作していることを確認してください。エラーが発生した場合は、デコーダーとしてCPUを選択してください。",
+    "gpuDecoderMethodDesc": "ハードウェアおよびドライバが正常に動作していることを確認してください。エラーが発生した場合は、デコーダーとしてCPUを選択してください。",
     "customFileName": {
       "label": "ファイル名",
       "origin": "元の名前",
@@ -56,7 +57,8 @@
     "tmpFile": "一時ファイル",
     "preventLowPowerMode": "低電力モードを防止",
     "preventLowPowerModeDesc": "{{os}}がスリープや一時停止状態に入らないようにします。このセッションのみ有効です。",
-    "logLevel": "ログレベル","logLevelDesc": "メインプロセスのログ出力レベルを制御します。変更は即座に反映されます。"
+    "logLevel": "ログレベル",
+    "logLevelDesc": "メインプロセスのログ出力レベルを制御します。変更は即座に反映されます。"
   },
   "playerSetting": {
     "label": "プレイヤー設定",
@@ -92,6 +94,66 @@
       "noReleases": "GitHubにまだリリースが公開されていません。現在最新バージョンです。",
       "unknown": "アップデート確認に失敗しました: {{message}}"
     }
+  },
+  "mediaDetails": {
+    "title": "メディア詳細",
+    "fileInfo": "ファイル",
+    "streamInfo": "ストリーム",
+    "fileName": "名前",
+    "filePath": "パス",
+    "fileType": "種類",
+    "container": "コンテナ",
+    "containerLongName": "コンテナ説明",
+    "duration": "再生時間",
+    "size": "サイズ",
+    "bitRate": "ビットレート",
+    "startTime": "開始時間",
+    "trackTitle": "タイトル",
+    "artist": "アーティスト",
+    "album": "アルバム",
+    "encoder": "エンコーダー",
+    "tags": "その他のタグ",
+    "unknown": "不明",
+    "streamId": "ストリーム ID",
+    "streamIndex": "ストリーム #{{index}}",
+    "videoStream": "映像 {{ordinal}}",
+    "audioStream": "音声 {{ordinal}}",
+    "subtitleStream": "字幕 {{ordinal}}",
+    "dataStream": "データ {{ordinal}}",
+    "attachmentStream": "添付 {{ordinal}}",
+    "unknownStream": "ストリーム {{ordinal}}",
+    "language": "言語",
+    "defaultTrack": "デフォルト",
+    "forced": "強制",
+    "disposition": "ディスポジション",
+    "codec": "コーデック",
+    "codecLongName": "コーデック説明",
+    "profile": "プロファイル",
+    "codecTag": "コーデックタグ",
+    "timeBase": "タイムベース",
+    "maxBitRate": "最大ビットレート",
+    "resolution": "解像度",
+    "aspectRatio": "アスペクト比",
+    "pixelFormat": "ピクセル形式",
+    "frameRate": "フレームレート",
+    "averageFrameRate": "平均フレームレート",
+    "bFrames": "Bフレーム数",
+    "level": "レベル",
+    "bitsPerRawSample": "RAWサンプルビット数",
+    "colorRange": "色範囲",
+    "colorSpace": "色空間",
+    "colorTransfer": "色伝達",
+    "colorPrimaries": "原色",
+    "chromaLocation": "クロマ位置",
+    "fieldOrder": "フィールド順",
+    "rotation": "回転",
+    "frameCount": "フレーム数",
+    "sampleFormat": "サンプル形式",
+    "sampleRate": "サンプリングレート",
+    "channels": "チャンネル数",
+    "channelLayout": "チャンネルレイアウト",
+    "bitsPerSample": "サンプルビット数",
+    "notAvailable": "N/A"
   },
   "mediaFile": {
     "options": {
@@ -139,6 +201,7 @@
     "mute": "ミュート",
     "codec": "コーデック",
     "optionsLabel": "オプション",
+    "originalOption": "オリジナル",
     "noAudioConfirmTitle": "音声を削除しますか？",
     "noAudioConfirmMessage": "「無音声」を有効にすると、このメディアファイルに含まれるすべての音声トラックが変換時に削除されます。出力結果に影響しますが、よろしいですか？",
     "quality": {
@@ -208,6 +271,21 @@
     "max": "最大化",
     "hide": "最小化",
     "closeMessage": "本当に閉じますか？"
+  },
+  "audioExtraction": {
+    "noAudioTrack": "{{name}} には音声トラックがありません",
+    "notVideo": "動画ファイルをインポートしてください",
+    "lossless": "ロスレス抽出",
+    "losslessHint": "ソースコーデックと同じため、出力はロスレスです",
+    "startAll": "すべて抽出",
+    "stopAll": "すべて停止"
+  },
+  "videoCompress": {
+    "compressionRate": "圧縮率",
+    "rateValue": "{{rate}}% · CRF {{crf}}",
+    "hint": "値が高いほど圧縮が強くなります。実際のファイルサイズは動画内容、エンコーダー、音声トラックによって異なります。",
+    "startAll": "すべて圧縮",
+    "stopAll": "すべて停止"
   },
   "videoConcat": {
     "onlyOneVideo": "マージには少なくとも2つのビデオが必要です",

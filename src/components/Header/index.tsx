@@ -5,7 +5,7 @@ const Header: React.FC = (): React.JSX.Element => {
     return (
         <div className={'header-controller'}>
             <div className={'header-controller-drag'}/>
-            <HeaderController_win32 />
+            <HeaderController_win32/>
         </div>
     );
 };

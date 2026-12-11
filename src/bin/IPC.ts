@@ -1,14 +1,14 @@
-import Global from "../utils/Global";
-import Electron from "electron";
+import {qm} from "../utils/Global";
+import type {IpcListener} from "../../shared/preload";
 
-const {ipcRenderer} = Global.requireNodeModule<typeof Electron>('electron');
-
-export const sendIpcMessage = (channel: string, ...args: any[]): void => {
-    ipcRenderer.send(channel, ...args);
+export const sendIpcMessage = (channel: string, ...args: unknown[]): void => {
+    qm.ipc.send(channel, ...args);
 };
 
-export const onIpcMessage = (channel: string, listener: (event: any, ...args: any[]) => void): void => {
-    ipcRenderer.on(channel, listener);
+export const invokeIpcMessage = <T = unknown>(channel: string, ...args: unknown[]): Promise<T> => {
+    return qm.ipc.invoke<T>(channel, ...args);
 };
 
-export default ipcRenderer;
+export const onIpcMessage = (channel: string, listener: IpcListener): (() => void) => {
+    return qm.ipc.on(channel, listener);
+};

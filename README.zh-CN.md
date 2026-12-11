@@ -15,6 +15,10 @@
 [![License](https://img.shields.io/github/license/ayuanlmo/QM-Transform?style=for-the-badge)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-lightgrey?style=for-the-badge)](https://github.com/ayuanlmo/QM-Transform/releases)
 
+<a href="https://get.microsoft.com/installer/download/9p3jf7s7zmmb?referrer=appbadge" target="_self" >
+	<img src="https://get.microsoft.com/images/zh-cn%20light.svg" width="200" alt="Download from the Microsoft Store"/>
+</a>
+
 ---
 
 </div>
@@ -188,7 +192,7 @@ Windows 版同时以 `.msix` 形式发布到 Microsoft Store。
 - **前端**：React 18 + TypeScript + Redux Toolkit
 - **UI**：Microsoft Fluent UI
 - **桌面层**：Electron
-- **构建**：CRACO + Electron Builder（`.exe`/`.dmg`）+ Electron Forge（`.msix`）
+- **构建**：Vite + Electron Builder（`.exe`/`.dmg`）+ Electron Forge（`.msix`）
 - **媒体引擎**：FFmpeg（静态链接）
 - **国际化**：i18next
 
@@ -203,6 +207,9 @@ git clone https://github.com/ayuanlmo/QM-Transform.git
 cd QM-Transform
 pnpm install
 pnpm start          # 启动开发环境
+pnpm check          # 生产代码和测试类型检查，然后运行 Vitest
+pnpm test:watch     # 监听模式运行测试
+pnpm test:integration # 生成真实媒体并验证分段探测/拼接
 pnpm build          # 构建生产版本
 ```
 
@@ -221,7 +228,7 @@ MSIX 通道的要求和已知的坑：
 
 - `.npmrc` 要保留 `node-linker=hoisted`；`package.json` 的 `pnpm.onlyBuiltDependencies` 要保留 `electron`
   和 `ffmpeg-static`，否则 pnpm 不跑依赖的安装后脚本，这两个二进制根本不会下载，报错还看着不像这个原因
-- 构建工具链（`react-scripts` 那一串）必须留在 `devDependencies`：打包按生产依赖闭包收文件，挂在
+- 构建工具链（`vite` 那一串）必须留在 `devDependencies`：打包按生产依赖闭包收文件，挂在
   `dependencies` 上就会被一起打进应用包里
 - 打包需要跟 `dist/` 同卷的暂存目录，可用 `QM_PACKAGER_TMPDIR` 指定
 - 打包时别开着 `pnpm start`，并把 `dist/`、`out/` 从 IDE 索引里排除——它们会占着打好的 `app.asar` 不放
@@ -251,7 +258,7 @@ ad-hoc 签名。下载后第一次需要用右键 → 打开绕过 Gatekeeper。
 
 ```bash
 pnpm run serve:updates        # 把 dist/ 当成 Release 目录来提供
-pnpm run start:update-test    # 开发环境启动，更新源指向 http://127.0.0.1:8099
+pnpm run dev:update-test    # 开发环境启动，更新源指向 http://127.0.0.1:8099
 ```
 
 `dist/` 里没有 `latest.yml` 时 `serve:updates` 直接拒绝启动；`latest.yml` 指着一个目录里不存在的安装包也会告警。
@@ -265,18 +272,18 @@ pnpm run make:msix
 pnpm run sign:msix
 ```
 
-`sign:msix` 会从包里读出清单的包身份，**和 `forge.config.js` 对不上就拒绝签名**（否则改身份之前构建出来的
+`sign:msix` 会从包里读出清单的包身份，**和 `forge.config.mjs` 对不上就拒绝签名**（否则改身份之前构建出来的
 旧包照样会被签好传上去），本机没有对应证书就现签一张（产出 `dist/msix/devcert.pfx`），签名后打印出
 `Add-AppxPackage` 命令，以及把 `devcert.cer` 导入 `TrustedPeople` 的那条一次性命令。
 它需要 Windows SDK 里的 `signtool`，路径可以用 `QM_SIGNTOOL` 覆盖。
 
-提交商店的包 **不签名**，由 Partner Center 代签。`forge.config.js` 里的包身份已经是商店后台保留的那一组：
+提交商店的包 **不签名**，由 Partner Center 代签。`forge.config.mjs` 里的包身份已经是商店后台保留的那一组：
 
-| 清单字段 | 值 |
-| --- | --- |
-| `Package/Identity/Name` | `ayuanlmo.QM-Transform` |
-| `Package/Identity/Publisher` | `CN=56A54446-5F53-4BB5-A40B-063D78E4B992` |
-| `Package/Properties/PublisherDisplayName` | `ayuanlmo` |
+| 清单字段                                  | 值                                        |
+|-------------------------------------------|-------------------------------------------|
+| `Package/Identity/Name`                   | `ayuanlmo.QM-Transform`                   |
+| `Package/Identity/Publisher`              | `CN=56A54446-5F53-4BB5-A40B-063D78E4B992` |
+| `Package/Properties/PublisherDisplayName` | `ayuanlmo`                                |
 
 `Package Family Name`（`ayuanlmo.QM-Transform_k7w7p975xr2dt`）不在任何配置里：它由包名加发布者 DN 的哈希
 算出来。只有保留值变了才需要覆盖：
@@ -289,7 +296,7 @@ QM_MSIX_IDENTITY=<产品标识> QM_MSIX_PUBLISHER=<发布者 CN> pnpm run make:m
 
 Electron 自带 55 个 `locales/*.pak`（42MB），装的是 Chromium 自己的界面文案——右键菜单、`role` 菜单项那一类，
 和应用自己的 i18n 无关。两条打包通道都只保留应用真正提供的语言，清单写在 `package.json`
-的 `build.win.electronLanguages` 一处，`forge.config.js` 读同一份去裁 MSIX：
+的 `build.win.electronLanguages` 一处，`forge.config.mjs` 读同一份去裁 MSIX：
 
 ```bash
 pnpm run make:msix   # [forge] locales: removed 46, kept en-US, de, fi, fr, ja, ko, ru, zh-CN, zh-TW

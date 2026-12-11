@@ -6,7 +6,8 @@ import {
     Input,
     InteractionTag,
     InteractionTagPrimary,
-    Label, Link,
+    Label,
+    Link,
     Select,
     Text
 } from "@fluentui/react-components";
@@ -256,11 +257,15 @@ const OutputSetting: React.FC = (): React.JSX.Element => {
                         </Label>
                         <div>
                             <Input
-                                defaultValue={`${currentSettingConfig.output.parallelTasks}`}
+                                value={`${currentSettingConfig.output.parallelTasks}`}
                                 type={'number'}
                                 onChange={(ev, {value}): void => {
+                                    const parsed: number = Number(value);
+
                                     setConfig({
-                                        parallelTasks: `${value}`
+                                        parallelTasks: Number.isFinite(parsed)
+                                            ? Math.min(5, Math.max(1, Math.round(parsed)))
+                                            : 1
                                     });
                                 }}
                                 min={1}
@@ -313,7 +318,8 @@ const OutputSetting: React.FC = (): React.JSX.Element => {
                             </Divider>
                         </div>
                     </div>
-                    <YExtendTemplate show={!isLinux && currentSettingConfig.output.codecType === 'GPU' && detectedGpu !== 'unknown'}>
+                    <YExtendTemplate
+                        show={!isLinux && currentSettingConfig.output.codecType === 'GPU' && detectedGpu !== 'unknown'}>
                         <div
                             className={`system-setting-item animated ${currentSettingConfig.output.codecType === 'GPU' ? 'zoomIn' : 'zoomOut'}`}>
                             <Label>

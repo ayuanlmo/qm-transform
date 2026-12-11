@@ -9,16 +9,21 @@ import React, {
 } from "react";
 import {Divider, InfoLabel, Label, Select} from "@fluentui/react-components";
 import {useTranslation} from "react-i18next";
+import {getAvailableResolutions, IResolutionOption, pixelFormatOptions, presetOptions, qualityOptions} from "./const";
 import {
-    codecOptions,
-    getAvailableResolutions, IResolutionOption,
-    pixelFormatOptions,
-    presetOptions,
-    qualityOptions,
-    videoBitrateOptions
-} from "./const";
+    extractSourceMediaParams,
+    getAvailableAudioBitrateOptions,
+    getAvailableFpsOptions,
+    getAvailableSampleRateOptions,
+    getAvailableVideoBitrateOptions,
+    IAudioEncoderLimits,
+    IMediaOption,
+    ORIGINAL_OPTION_VALUE,
+    resolveEffectiveCodec,
+    resolveOptionValue
+} from "../../const/mediaOptions";
 import TaskFormats from "../Task/TaskFormats";
-import {IFormatType, videoFormatType} from "../../const/formatType";
+import {audioCodecOptions, IFormatType, videoCodecOptions, videoFormatType} from "../../const/formatType";
 
 export interface IVTOptionsProps {
     mediaInfo: IMediaInfo;
@@ -35,16 +40,17 @@ const VTOptions: ForwardRefExoticComponent<IVTOptionsProps & React.RefAttributes
     const [visible, setVisible] = useState(false);
 
     // 当前封装格式信息，用于限制可用的视频编码器
+    const effectiveFormat: string = mediaInfo.optFormat || mediaInfo.format;
     const currentFormat = React.useMemo(
-        (): IFormatType | undefined => videoFormatType.find((item): boolean => item.name === mediaInfo.optFormat),
-        [mediaInfo.optFormat]
+        (): IFormatType | undefined => videoFormatType.find((item): boolean => item.name === effectiveFormat),
+        [effectiveFormat]
     );
 
     const filteredCodecOptions = React.useMemo(
         () => {
             if (!currentFormat || !currentFormat.supportedCodecs)
-                return codecOptions;
-            return codecOptions.filter((opt): boolean | undefined => currentFormat.supportedCodecs?.includes(opt.value));
+                return videoCodecOptions;
+            return videoCodecOptions.filter((opt): boolean | undefined => currentFormat.supportedCodecs?.includes(opt.value));
         },
         [currentFormat]
     );
@@ -56,6 +62,24 @@ const VTOptions: ForwardRefExoticComponent<IVTOptionsProps & React.RefAttributes
             return mediaInfo.videoParams.codec;
         return allowedValues[0] ?? mediaInfo.videoParams.codec;
     }, [filteredCodecOptions, mediaInfo.videoParams.codec]);
+
+    const filteredAudioCodecOptions = React.useMemo(
+        (): typeof audioCodecOptions => {
+            const allowedValues: string[] | undefined = currentFormat?.supportedAudioCodecs;
+
+            return allowedValues
+                ? audioCodecOptions.filter((option): boolean => allowedValues.includes(option.value))
+                : audioCodecOptions;
+        },
+        [currentFormat]
+    );
+
+    const currentAudioCodecValue: string | undefined = React.useMemo((): string | undefined => {
+        const allowedValues: string[] = filteredAudioCodecOptions.map((option): string => option.value);
+
+        // 与后端 resolveAudioEncoding 同步：容器不接受存储的 codec 时显示容器实际会用的默认编码器
+        return resolveEffectiveCodec(effectiveFormat, 'video', mediaInfo.audioParams.codec, allowedValues);
+    }, [filteredAudioCodecOptions, effectiveFormat, mediaInfo.audioParams.codec]);
 
     // 从原始媒体信息获取原始分辨率
     const originalResolution = React.useMemo(() => {
@@ -73,6 +97,56 @@ const VTOptions: ForwardRefExoticComponent<IVTOptionsProps & React.RefAttributes
             height: videoStream.height || 0
         };
     }, [mediaInfo.mediaInfo]);
+
+    // 源文件的帧率/码率/采样率：限制可选档位，并作为“原始”档回填的值
+    const sourceParams = React.useMemo(
+        (): ReturnType<typeof extractSourceMediaParams> => extractSourceMediaParams(mediaInfo),
+        [mediaInfo]
+    );
+
+    // 编码器能力约束随当前编码器/采样率/声道联动（vorbis 的码率天花板依赖采样率）
+    const audioEncoderLimits = React.useMemo(
+        (): IAudioEncoderLimits => ({
+            codec: currentAudioCodecValue,
+            sampleRate: mediaInfo.audioParams.sampleRate,
+            channels: mediaInfo.audioParams.channels
+        }),
+        [currentAudioCodecValue, mediaInfo.audioParams.sampleRate, mediaInfo.audioParams.channels]
+    );
+
+    const fpsOptions: IMediaOption[] = React.useMemo(
+        (): IMediaOption[] => getAvailableFpsOptions(sourceParams.fps),
+        [sourceParams.fps]
+    );
+    const videoBitrateSelectOptions: IMediaOption[] = React.useMemo(
+        (): IMediaOption[] => getAvailableVideoBitrateOptions(sourceParams.videoBitrate),
+        [sourceParams.videoBitrate]
+    );
+    const audioBitrateOptions: IMediaOption[] = React.useMemo(
+        (): IMediaOption[] => getAvailableAudioBitrateOptions(sourceParams.audioBitrate, audioEncoderLimits),
+        [sourceParams.audioBitrate, audioEncoderLimits]
+    );
+    const sampleRateOptions: IMediaOption[] = React.useMemo(
+        (): IMediaOption[] => getAvailableSampleRateOptions(sourceParams.sampleRate, currentAudioCodecValue),
+        [sourceParams.sampleRate, currentAudioCodecValue]
+    );
+
+    const currentFpsValue: string = React.useMemo(
+        (): string => resolveOptionValue(fpsOptions, mediaInfo.videoParams.fps, sourceParams.fps),
+        [fpsOptions, mediaInfo.videoParams.fps, sourceParams.fps]
+    );
+    const currentVideoBitrateValue: string = React.useMemo(
+        (): string => resolveOptionValue(videoBitrateSelectOptions, mediaInfo.videoParams.bitrate, sourceParams.videoBitrate),
+        [videoBitrateSelectOptions, mediaInfo.videoParams.bitrate, sourceParams.videoBitrate]
+    );
+    const currentAudioBitrateValue: string = React.useMemo(
+        (): string => resolveOptionValue(audioBitrateOptions, mediaInfo.audioParams.bitrate, sourceParams.audioBitrate),
+        [audioBitrateOptions, mediaInfo.audioParams.bitrate, sourceParams.audioBitrate]
+    );
+    const currentSampleRateValue: string = React.useMemo(
+        (): string => resolveOptionValue(sampleRateOptions, mediaInfo.audioParams.sampleRate, sourceParams.sampleRate),
+        [sampleRateOptions, mediaInfo.audioParams.sampleRate, sourceParams.sampleRate]
+    );
 
     // 计算可用的分辨率选项（基于原始分辨率）
     const availableResolutions: IResolutionOption[] = React.useMemo(() => {
@@ -137,11 +211,23 @@ const VTOptions: ForwardRefExoticComponent<IVTOptionsProps & React.RefAttributes
                                             nextCodec = supported[0];
                                     }
 
+                                    const supportedAudio: string[] | undefined = nextFormat?.supportedAudioCodecs;
+                                    let nextAudioCodec: string | undefined = mediaInfo.audioParams.codec;
+
+                                    if (supportedAudio && supportedAudio.length > 0 &&
+                                        (!nextAudioCodec || !supportedAudio.includes(nextAudioCodec))) {
+                                        nextAudioCodec = supportedAudio[0];
+                                    }
+
                                     changeEvent({
                                         optFormat: format.name,
                                         videoParams: {
                                             ...mediaInfo.videoParams,
                                             codec: nextCodec
+                                        },
+                                        audioParams: {
+                                            ...mediaInfo.audioParams,
+                                            codec: nextAudioCodec
                                         }
                                     });
                                 }}
@@ -241,20 +327,22 @@ const VTOptions: ForwardRefExoticComponent<IVTOptionsProps & React.RefAttributes
                         <div className={'task-options-item'}>
                             <Label>{t('mediaFile.videoBitrate.label')}</Label>
                             <Select
-                                value={mediaInfo.videoParams.bitrate}
+                                value={currentVideoBitrateValue}
                                 onChange={(_, data): void => {
                                     changeEvent({
                                         videoParams: {
                                             ...mediaInfo.videoParams,
-                                            bitrate: data.value
+                                            bitrate: data.value === ORIGINAL_OPTION_VALUE
+                                                ? sourceParams.videoBitrate
+                                                : data.value
                                         }
                                     });
                                 }}
                             >
                                 {
-                                    videoBitrateOptions.map((i): React.JSX.Element => {
+                                    videoBitrateSelectOptions.map((i): React.JSX.Element => {
                                         return (
-                                            <option value={i.value} label={t(i.label)} key={i.label}/>
+                                            <option value={i.value} label={t(i.label)} key={i.value}/>
                                         );
                                     })
                                 }
@@ -304,20 +392,23 @@ const VTOptions: ForwardRefExoticComponent<IVTOptionsProps & React.RefAttributes
                         <div className={'task-options-item'}>
                             <Label>FPS</Label>
                             <Select
-                                value={Number(mediaInfo.videoParams.fps).toFixed().toString()}
+                                value={currentFpsValue}
                                 onChange={(_, data): void => {
                                     changeEvent({
                                         videoParams: {
                                             ...mediaInfo.videoParams,
-                                            fps: Number(data.value)
+                                            fps: data.value === ORIGINAL_OPTION_VALUE
+                                                ? sourceParams.fps
+                                                : Number(data.value)
                                         }
                                     });
                                 }}
                             >
-                                <option label="24 fps" value="24"/>
-                                <option label="25 fps" value="25"/>
-                                <option label="30 fps" value="30"/>
-                                <option label="60 fps" value="60"/>
+                                {
+                                    fpsOptions.map((i): React.JSX.Element =>
+                                        <option label={t(i.label)} value={i.value} key={i.value}/>
+                                    )
+                                }
                             </Select>
                         </div>
                     </div>
@@ -327,7 +418,7 @@ const VTOptions: ForwardRefExoticComponent<IVTOptionsProps & React.RefAttributes
                             <Label>{t('mediaFile.audioCode')}</Label>
                             <Select
                                 disabled={mediaInfo.noAudio}
-                                value={mediaInfo.audioParams.codec}
+                                value={currentAudioCodecValue}
                                 onChange={(_, data): void => {
                                     changeEvent({
                                         audioParams: {
@@ -337,46 +428,57 @@ const VTOptions: ForwardRefExoticComponent<IVTOptionsProps & React.RefAttributes
                                     });
                                 }}
                             >
-                                <option label="AAC" value="aac"/>
-                                <option label="MP3" value="mp3"/>
+                                {
+                                    filteredAudioCodecOptions.map((option): React.JSX.Element =>
+                                        <option key={option.value} label={option.label} value={option.value}/>
+                                    )
+                                }
                             </Select>
                         </div>
                         <div className={'task-options-item'}>
                             <Label>{t('mediaFile.bitRate')}</Label>
                             <Select
                                 disabled={mediaInfo.noAudio}
-                                value={mediaInfo.audioParams.bitrate}
+                                value={currentAudioBitrateValue}
                                 onChange={(_, data): void => {
                                     changeEvent({
                                         audioParams: {
                                             ...mediaInfo.audioParams,
-                                            bitrate: data.value
+                                            bitrate: data.value === ORIGINAL_OPTION_VALUE
+                                                ? sourceParams.audioBitrate
+                                                : data.value
                                         }
                                     });
                                 }}
                             >
-                                <option label="96 kbps" value="96k"/>
-                                <option label="128 kbps" value="128k"/>
-                                <option label="192 kbps (Recommended)" value="192k"/>
-                                <option label="320 kbps" value="320k"/>
+                                {
+                                    audioBitrateOptions.map((i): React.JSX.Element =>
+                                        <option label={t(i.label)} value={i.value} key={i.value}/>
+                                    )
+                                }
                             </Select>
                         </div>
                         <div className={'task-options-item'}>
                             <Label>{t('mediaFile.samplingRate')}</Label>
                             <Select
                                 disabled={mediaInfo.noAudio}
-                                value={mediaInfo.audioParams.sampleRate}
+                                value={currentSampleRateValue}
                                 onChange={(_, data): void => {
                                     changeEvent({
                                         audioParams: {
                                             ...mediaInfo.audioParams,
-                                            sampleRate: Number(data.value)
+                                            sampleRate: data.value === ORIGINAL_OPTION_VALUE
+                                                ? sourceParams.sampleRate
+                                                : Number(data.value)
                                         }
                                     });
                                 }}
                             >
-                                <option label="44.1 kHz" value="44100"/>
-                                <option label="48 kHz" value="48000"/>
+                                {
+                                    sampleRateOptions.map((i): React.JSX.Element =>
+                                        <option label={t(i.label)} value={i.value} key={i.value}/>
+                                    )
+                                }
                             </Select>
                         </div>
                     </div>

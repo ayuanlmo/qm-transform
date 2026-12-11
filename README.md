@@ -15,6 +15,10 @@
 [![License](https://img.shields.io/github/license/ayuanlmo/QM-Transform?style=for-the-badge)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-lightgrey?style=for-the-badge)](https://github.com/ayuanlmo/QM-Transform/releases)
 
+<a href="https://get.microsoft.com/installer/download/9p3jf7s7zmmb?referrer=appbadge" target="_self" >
+	<img src="https://get.microsoft.com/images/en-us%20light.svg" width="200" alt="Download from the Microsoft Store"/>
+</a>
+
 ---
 
 </div>
@@ -190,7 +194,7 @@ If this project helps you, please consider:
 - **Frontend**: React 18 + TypeScript + Redux Toolkit
 - **UI**: Microsoft Fluent UI
 - **Desktop**: Electron
-- **Build**: CRACO + Electron Builder (`.exe`/`.dmg`) + Electron Forge (`.msix`)
+- **Build**: Vite + Electron Builder (`.exe`/`.dmg`) + Electron Forge (`.msix`)
 - **Media engine**: FFmpeg (statically linked)
 - **i18n**: i18next
 
@@ -205,6 +209,9 @@ git clone https://github.com/ayuanlmo/QM-Transform.git
 cd QM-Transform
 pnpm install
 pnpm start          # Start development
+pnpm check          # Type-check production code and tests, then run Vitest
+pnpm test:watch     # Run tests in watch mode
+pnpm test:integration # Generate real media and verify segment probe/merge
 pnpm build          # Build for production
 ```
 
@@ -225,7 +232,7 @@ Requirements and gotchas for the MSIX channel:
 - `.npmrc` must keep `node-linker=hoisted`, and `pnpm.onlyBuiltDependencies` in `package.json` must keep
   `electron` and `ffmpeg-static` — pnpm skips dependency post-install scripts otherwise, so those binaries
   are simply never downloaded and the failure looks unrelated
-- Build tooling (`react-scripts` and friends) belongs in `devDependencies`: packaging ships the production
+- Build tooling (`vite` and friends) belongs in `devDependencies`: packaging ships the production
   dependency closure, so a build tool in `dependencies` ends up inside the app package
 - Packaging needs a staging directory on the same volume as `dist/` (`QM_PACKAGER_TMPDIR` overrides it)
 - Don't run `pnpm start` while packaging, and exclude `dist/` and `out/` from your IDE's indexer — both hold
@@ -233,8 +240,8 @@ Requirements and gotchas for the MSIX channel:
 
 ### Release artifacts
 
-Publishing a Release runs `.github/workflows/release.yml`: Windows (NSIS), macOS (arm64 dmg) and Linux
-(AppImage + deb) build in parallel, and CI attaches every file to that Release verbatim. The MSIX is not part of
+Publishing a Release runs `.github/workflows/release.yml`: Windows (NSIS), macOS (arm64 dmg) and Linux (AppImage + deb)
+build in parallel, and CI attaches every file to that Release verbatim. The MSIX is not part of
 it — that channel is packaged locally and handed to Partner Center.
 
 The version comes from the Release itself: its name when the name is a plain `x.y.z`, otherwise its tag (a
@@ -261,7 +268,7 @@ right-click → Open the first time.
 
 ```bash
 pnpm run serve:updates        # serve dist/ as if it were the release
-pnpm run start:update-test    # dev app, update source = http://127.0.0.1:8099
+pnpm run dev:update-test    # dev app, update source = http://127.0.0.1:8099
 ```
 
 `serve:updates` refuses to start when `dist/` has no `latest.yml`, and warns when that file names an installer
@@ -277,19 +284,19 @@ pnpm run sign:msix
 ```
 
 `sign:msix` reads the package identity out of the manifest, refuses to sign a package whose `Name`/`Publisher`
-differ from `forge.config.js` (an artifact built before the identity was fixed would otherwise get signed and
+differ from `forge.config.mjs` (an artifact built before the identity was fixed would otherwise get signed and
 uploaded anyway), creates a matching development certificate if you don't have one (`dist/msix/devcert.pfx`),
 signs the package, and prints the `Add-AppxPackage` command plus the one-time command to put `devcert.cer` into
 `TrustedPeople`. It needs `signtool` from the Windows SDK (`QM_SIGNTOOL` overrides where it is looked for).
 
-A package for Store submission stays **unsigned** — Partner Center signs it. The identity in `forge.config.js`
+A package for Store submission stays **unsigned** — Partner Center signs it. The identity in `forge.config.mjs`
 is already the one reserved in the Store dashboard:
 
-| Manifest field | Value |
-| --- | --- |
-| `Package/Identity/Name` | `ayuanlmo.QM-Transform` |
-| `Package/Identity/Publisher` | `CN=56A54446-5F53-4BB5-A40B-063D78E4B992` |
-| `Package/Properties/PublisherDisplayName` | `ayuanlmo` |
+| Manifest field                            | Value                                     |
+|-------------------------------------------|-------------------------------------------|
+| `Package/Identity/Name`                   | `ayuanlmo.QM-Transform`                   |
+| `Package/Identity/Publisher`              | `CN=56A54446-5F53-4BB5-A40B-063D78E4B992` |
+| `Package/Properties/PublisherDisplayName` | `ayuanlmo`                                |
 
 `Package Family Name` (`ayuanlmo.QM-Transform_k7w7p975xr2dt`) is not configured anywhere — Windows derives it
 from the name plus a hash of the publisher. Override the two identity fields only when the reserved values change:
@@ -302,7 +309,7 @@ QM_MSIX_IDENTITY=<product identity> QM_MSIX_PUBLISHER=<publisher CN> pnpm run ma
 
 Chromium ships ~55 `locales/*.pak` files (42 MB) holding its own UI strings — context menus, role-based menu
 items, and similar. They are unrelated to the app's own i18n, so both packaging channels keep only the languages
-the app actually offers, listed once in `package.json` (`build.win.electronLanguages`), which `forge.config.js`
+the app actually offers, listed once in `package.json` (`build.win.electronLanguages`), which `forge.config.mjs`
 reads for the MSIX channel:
 
 ```bash

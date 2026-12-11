@@ -9,12 +9,14 @@ import YExtendTemplate from "./YExtendTemplate";
 
 export interface IAddMediaFilesProps {
     showClearAll: boolean;
+    clearDisabled?: boolean;
     onClearAll?: () => void;
 }
 
 const AddMediaFiles: React.FC<IAddMediaFilesProps> = (
     {
         showClearAll,
+        clearDisabled = false,
         onClearAll
     }: IAddMediaFilesProps
 ): React.JSX.Element => {
@@ -25,7 +27,6 @@ const AddMediaFiles: React.FC<IAddMediaFilesProps> = (
         <div className={'add-media-files app_flex_box'}>
             <Button
                 appearance={"primary"}
-                size={'large'}
                 icon={<AddSquare20Filled/>}
                 onClick={selectMediaFiles}
             >
@@ -59,7 +60,7 @@ const AddMediaFiles: React.FC<IAddMediaFilesProps> = (
             />
             <YExtendTemplate show={showClearAll}>
                 <Button
-                    size={'large'}
+                    disabled={clearDisabled}
                     icon={<Delete20Filled/>}
                     onClick={
                         (): void => setClearAllStatus(true)

@@ -223,7 +223,10 @@ const UpdateToast: React.FC = (): React.JSX.Element => {
         retire(downloadingId);
 
         const errorType: string = data.type || 'unknown';
-        const errorMessage: string = t(`update.error.${errorType}`, {message: data.message, defaultValue: data.message});
+        const errorMessage: string = t(`update.error.${errorType}`, {
+            message: data.message,
+            defaultValue: data.message
+        });
 
         present(noticeId,
             <Toast

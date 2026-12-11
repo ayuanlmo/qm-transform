@@ -5,6 +5,7 @@ import {v4} from "uuid";
 import {appTempDir} from "../lib/Dir";
 import {ffmpegPath, ffprobePath} from "./Ffmpeg";
 import Logger from "../lib/Logger";
+import {CHECKPOINT_CONTAINERS} from "./MediaTypes";
 
 /** 单次分段合并/时长探测的最长等待时间。 */
 const SEGMENT_TIMEOUT_MS: number = 30_000;
@@ -23,16 +24,6 @@ export interface IResumeSegment {
 }
 
 /**
- * 允许断点续转的容器。只有"同源、同编码器、同容器"的分段才敢用 -c copy 直接拼：
- * m3u8 的产物本身是播放列表，avi/flv/wmv 的时间戳按流独立编号，接缝对不齐；
- * 未知总时长则无法把分段进度折算回全局百分比。
- */
-const CHECKPOINT_CONTAINERS: string[] = [
-    "mp4", "m4v", "mov", "3gp", "3g2", "mkv", "webm", "ts",
-    "m4a", "aac", "mp3", "wav", "flac", "ogg", "opus"
-];
-
-/**
  * @method supportsCheckpointResume
  * @param {string} outputPath - 产物路径
  * @param {number} totalSeconds - 源媒体总时长
@@ -45,7 +36,7 @@ export const supportsCheckpointResume = (outputPath: string, totalSeconds: numbe
 
     const ext: string = path.extname(outputPath).replace(".", "").toLowerCase();
 
-    return CHECKPOINT_CONTAINERS.includes(ext);
+    return CHECKPOINT_CONTAINERS.has(ext);
 };
 
 /**
@@ -115,14 +106,14 @@ export const discardFile = (file: string | undefined): void => {
  * @description 跑一次用完即弃的 ffmpeg/ffprobe。同时监听 error 与 close：
  * 只监听 close 时二进制缺失会导致 Promise 永不 settle。
  * **/
-const spawnOnce = (bin: string, args: string[]): Promise<{code: number | null; stdout: string; stderr: string}> => {
+const spawnOnce = (bin: string, args: string[]): Promise<{ code: number | null; stdout: string; stderr: string }> => {
     return new Promise((resolve, reject): void => {
         if (!bin) {
             reject(new Error("bundled ffmpeg binary is unavailable"));
             return;
         }
 
-        let proc: ChildProcess;
+        let proc: ChildProcess | null = null;
 
         try {
             proc = spawn(bin, args, {windowsHide: true});
@@ -207,6 +198,9 @@ export const probeDurationSeconds = async (file: string): Promise<number> => {
  * 不要随手加 -movflags：非 mov 系封装会因未知封装选项直接报错。
  * **/
 export const mergeSegment = async (prefixPath: string, partPath: string, outputPath: string): Promise<void> => {
+    if (!existsSync(prefixPath) || !existsSync(partPath))
+        throw new Error('Cannot merge missing media segments.');
+
     const listPath: string = path.resolve(appTempDir, `${v4()}.concat.txt`);
     const tmpPath: string = `${outputPath.replace(path.extname(outputPath), "")}.qmmerge${path.extname(outputPath)}`;
     const quote = (f: string): string => f.replace(/\\/g, "/").replace(/'/g, "'\\''");

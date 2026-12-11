@@ -1,35 +1,72 @@
 import {homedir, platform} from "node:os";
-import {existsSync} from "node:fs";
+import {existsSync, readdirSync} from "node:fs";
 import {join} from "node:path";
 
-const homeDir:string = homedir();
+const homeDir: string = homedir();
 
 /**
- * 获取本地浏览器扩展的存储路径(推荐使用 Microsoft Edge 或 Google Chrome)
+ * 获取本地浏览器扩展的存储路径
  */
 const getLocalBrowserExtensionsPath = (): string => {
-    switch (platform()) {
-        case 'win32':
-            return join(homeDir, 'AppData', 'Local', 'Microsoft', 'Edge', 'User Data', 'Default', 'Extensions');
-        case 'darwin':
-            return join(homeDir, 'Library', 'Application Support', 'Microsoft Edge', 'Default', 'Extensions');
+    const currentPlatform = platform();
 
-        default:
-            return '';
+    if (currentPlatform === 'win32')
+        return join(homeDir, 'AppData', 'Local', 'Microsoft', 'Edge', 'User Data', 'Default', 'Extensions');
+    if (currentPlatform === 'darwin')
+        return join(homeDir, 'Library', 'Application Support', 'Microsoft Edge', 'Default', 'Extensions');
+    if (currentPlatform === 'linux')
+        return join(homeDir, '.config', 'microsoft-edge', 'Default', 'Extensions');
+
+    return '';
+};
+
+const TARGET_EXTENSIONS = [
+    'gpphkfbcpidddadnkolkpfckpihlkkil', // React DevTools
+    'nnkgneoiohoecpdiaponcejilbhhikei' // Redux DevTools
+] as const;
+
+/**
+ * 获取指定扩展的最新版本路径
+ */
+const getLatestExtensionPath = (extensionId: string): string | null => {
+    const browserExtensionsPath = getLocalBrowserExtensionsPath();
+
+    if (!browserExtensionsPath) return null;
+
+    const extensionPath = join(browserExtensionsPath, extensionId);
+
+    if (!existsSync(extensionPath)) return null;
+
+    try {
+        const dirents = readdirSync(extensionPath, {withFileTypes: true});
+
+        const versions = dirents
+            .filter(dirent => dirent.isDirectory())
+            .map(dirent => dirent.name)
+            .sort((a, b) => {
+                const aParts = a.split('.').map(Number);
+                const bParts = b.split('.').map(Number);
+
+                for (let i = 0; i < Math.max(aParts.length, bParts.length); i += 1) {
+                    const diff = (bParts[i] || 0) - (aParts[i] || 0);
+
+                    if (diff !== 0) return diff;
+                }
+                return 0;
+            });
+
+        if (versions.length === 0) return null;
+
+        return join(extensionPath, versions[0]);
+    } catch (error) {
+        console.error(error);
+        return null;
     }
 };
 
-const REACT_DEVTOOLS_ID: string = 'gpphkfbcpidddadnkolkpfckpihlkkil/6.1.2_0'; // React DevTools
-const REDUX_DEVTOOLS_ID: string = 'nnkgneoiohoecpdiaponcejilbhhikei/3.2.10_0';// Redux DevTools
-const extensionsPaths: string[] = [];
-const browserExtensionsPath: string = getLocalBrowserExtensionsPath();
-
-if (process.env.NODE_ENV === "development") {
-    if (existsSync(join(browserExtensionsPath, REACT_DEVTOOLS_ID)))
-        extensionsPaths.push(join(browserExtensionsPath, REACT_DEVTOOLS_ID));
-
-    if (existsSync(join(browserExtensionsPath, REDUX_DEVTOOLS_ID)))
-        extensionsPaths.push(join(browserExtensionsPath, REDUX_DEVTOOLS_ID));
-}
+// 收集所有找到的扩展路径
+const extensionsPaths: string[] = process.env.NODE_ENV === "development" ? TARGET_EXTENSIONS
+    .map(id => getLatestExtensionPath(id))
+    .filter((path): path is string => path !== null) : [];
 
 export default extensionsPaths;

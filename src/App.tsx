@@ -7,11 +7,10 @@ import {RootState} from "./store";
 import MainApp from "./App.main";
 import "./lib/Theme";
 import {appDarkTheme, appLightTheme} from "./lib/Theme";
-import {generateMediaFileId, getLocalPathForFile} from "./utils";
+import {generateMediaFileId} from "./utils";
+import {qm} from "./utils/Global";
 import {sendIpcMessage} from "./bin/IPC";
-import {setAppVersion, setCurrentSettingConfig} from "./store/AppStore";
-import {getLocalConfig, mergeConfig} from "./conf/AppConfig";
-import {DefaultSettingConfig} from "./conf/DefaultSettingConfig";
+import {setAppVersion} from "./store/AppStore";
 
 /** Whether any task is in progress (processing or paused) */
 const hasTaskInProgressSelector = (state: RootState): boolean => {
@@ -21,8 +20,14 @@ const hasTaskInProgressSelector = (state: RootState): boolean => {
     const vtProcessing: boolean = state.vtt.currentVTTask.some(
         (t: IMediaInfo) => t.status === 'processing' || t.status === 'paused'
     );
+    const compressProcessing: boolean = state.videoCompress.currentVideoCompressTask.some(
+        (t: IMediaInfo) => t.status === 'processing' || t.status === 'paused'
+    );
+    const extractionProcessing: boolean = state.audioExtraction.currentAudioExtractionTask.some(
+        (t: IMediaInfo) => t.status === 'processing' || t.status === 'paused'
+    );
 
-    return atProcessing || vtProcessing;
+    return atProcessing || vtProcessing || compressProcessing || extractionProcessing;
 };
 
 const App: React.FC = (): React.JSX.Element => {
@@ -39,33 +44,10 @@ const App: React.FC = (): React.JSX.Element => {
         sendIpcMessage('main:on:get-app-version');
     }, []);
 
-    useEffect((): (() => void) => {
-        const timer = setTimeout((): void => {
-            const merged = mergeConfig(DefaultSettingConfig, getLocalConfig());
-
-            dispatch(setCurrentSettingConfig(merged));
-        }, 0);
-
-        return (): void => clearTimeout(timer);
-    }, [dispatch]);
-
-    useEffect(() => {
-        const handleDragOver = (e: Event): void => e.preventDefault();
-        const handleDrop = (e: any): void => {
-            e.preventDefault();
-            const files: File[] = Array.from(e.dataTransfer?.files ?? []);
-            const paths: string[] = files.map((i: File): string => getLocalPathForFile(i) as string);
-
+    useEffect(() => qm.files.onDrop((paths: string[]): void => {
+        if (paths.length > 0)
             sendIpcMessage('main:on:get-media-info', generateMediaFileId(paths));
-        };
-
-        document.body.addEventListener('dragover', handleDragOver);
-        document.body.addEventListener('drop', handleDrop);
-        return (): void => {
-            document.body.removeEventListener('dragover', handleDragOver);
-            document.body.removeEventListener('drop', handleDrop);
-        };
-    }, []);
+    }), []);
 
     // Auto-enable prevent low power mode when any task is in progress, disable when all tasks complete
     useEffect((): void => {

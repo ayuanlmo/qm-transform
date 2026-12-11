@@ -8,12 +8,13 @@ import YExtendTemplate from "../YExtendTemplate";
 import {useMainEventListener} from "../../bin/Hooks";
 import {sendIpcMessage} from "../../bin/IPC";
 import {LogLevels} from "./Config";
-import {useSelector, useDispatch} from "react-redux";
+import {useDispatch, useSelector} from "react-redux";
 import {RootState} from "../../store";
 import {setCurrentSettingConfig} from "../../store/AppStore";
 import type {LogLevel} from "electron-log";
+import AppConfig from "../../conf/AppConfig";
 
-const platform = process.platform;
+const platform = AppConfig.platform;
 const openInSystemLabel: string = getShowInSystemFileManagerI18nKey();
 
 const OtherSetting: React.FC = (): React.JSX.Element => {
@@ -25,14 +26,16 @@ const OtherSetting: React.FC = (): React.JSX.Element => {
     const currentSettingConfig = useSelector((state: RootState) => state.app.currentSettingConfig);
     const logLevel: LogLevel = (currentSettingConfig.other?.logLevel ?? 'info') as LogLevel;
 
-    const init = (): void => {
-        const {size} = appTempFileInfo();
+    const init = async (): Promise<void> => {
+        const {size} = await appTempFileInfo();
 
         setTempFileSize(size);
     };
 
     useEffect(() => {
-        init();
+        void init().catch((error: unknown): void => {
+            console.error('Failed to read temp files:', error);
+        });
 
         sendIpcMessage('window:on:pas-is-open');
     }, []);
@@ -65,9 +68,9 @@ const OtherSetting: React.FC = (): React.JSX.Element => {
                         <YExtendTemplate show={tempFileSize > 0}>
                             <div>
                                 <Button
-                                    onClick={(): void => {
-                                        deleteAppleTempFiles();
-                                        init();
+                                    onClick={async (): Promise<void> => {
+                                        await deleteAppleTempFiles();
+                                        await init();
                                     }}
                                 >
                                     {t('deleteFile')}

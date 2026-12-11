@@ -1,62 +1,28 @@
-import ffmpeg, {FfmpegCommand} from 'fluent-ffmpeg';
+import ffmpeg, {FfmpegCommand, FfprobeData, FfprobeStream} from 'fluent-ffmpeg';
 import path from 'path';
 import {IpcMainEvent} from "electron";
-import {mkdirSync, existsSync, statSync, unlinkSync} from "node:fs";
+import {existsSync, mkdirSync, statSync, unlinkSync} from "node:fs";
 import * as os from "node:os";
 import Media from "./Media";
 import Ffmpeg from "./Ffmpeg";
 import {getLocalConfigAsMain} from "./Conf";
 import taskManager from "./TaskManager";
-import {IResumeSegment, toSeconds} from "./TaskSegments";
+import {discardFile, IResumeSegment, toSeconds} from "./TaskSegments";
 import Logger from "../lib/Logger";
-
-// 根据清晰度等级映射到具体的编码参数
-const qualitySettings: Record<string, Partial<VideoEncodingParams>> = {
-    very_low: {
-        bitrate: '500k',
-        crf: 30,
-        pixFmt: 'yuv420p'
-    },
-    low: {
-        bitrate: '1000k',
-        crf: 28,
-        pixFmt: 'yuv420p'
-    },
-    medium: {
-        bitrate: '2000k',
-        crf: 23,
-        pixFmt: 'yuv420p'
-    },
-    high: {
-        bitrate: '5000k',
-        crf: 19,
-        pixFmt: 'yuv420p'
-    },
-    very_high: {
-        bitrate: '8000k',
-        crf: 16,
-        pixFmt: 'yuv444p'
-    },
-    original: {} // 使用原始设置
-};
-
-// 质量等级到 CRF/CQ 值的映射（用于 NVENC/QSV/AMF）
-const qualityToCrfMap: Record<string, string> = {
-    'very_high': '16',
-    'high': '19',
-    'medium': '23',
-    'low': '28',
-    'very_low': '30'
-};
-
-// 质量等级到 q:v 值的映射（用于 VideoToolbox）
-const qualityToQValueMap: Record<string, string> = {
-    'very_high': '10',
-    'high': '20',
-    'medium': '30',
-    'low': '50',
-    'very_low': '60'
-};
+import {compressionRateToCrf} from "../shared/videoCompress";
+import {
+    AUDIO_CODEC_ALIAS,
+    audioTrackVideoTypes,
+    containerAcceptsAudioCodec,
+    getOutputContainer,
+    getSupportedVideoCodecs,
+    normalizeAudioOutputParams,
+    qualitySettings,
+    qualityToAmfMap,
+    qualityToCrfMap,
+    qualityToQValueMap,
+    resolveAudioEncoding
+} from "./MediaTypes";
 
 /**
  * 获取容器格式
@@ -64,6 +30,22 @@ const qualityToQValueMap: Record<string, string> = {
 const getContainer = (media: IMediaInfo): string => {
     return (media.optFormat || path.extname(media.fullPath).replace('.', '')).toLowerCase();
 };
+
+/**
+ * 压缩产物的输出容器：用户选择的目标格式优先，未指定时保持源容器。
+ * 注册表归一化交给 getOutputContainer，返回值可直接作为产物后缀。
+ */
+export const resolveCompressionOutputExt = (media: IMediaInfo): string => {
+    const fromTarget: string | undefined = media.optFormat ? getOutputContainer(media.optFormat, 'video') : undefined;
+
+    if (fromTarget) return fromTarget;
+
+    return path.extname(media.fullPath).replace('.', '').toLowerCase() || String(media.format || '').toLowerCase();
+};
+
+/** 源文件是否带音频轨；无音频轨时界面可照常渲染音频选项，但后端不采用这些参数。 */
+const sourceHasAudio = (media: IMediaInfo): boolean =>
+    (media.mediaInfo?.streams ?? []).some((stream: FfprobeStream): boolean => stream.codec_type === 'audio');
 
 type VideoEncodingMeta = {
     useHardwareAcceleration: boolean;
@@ -74,13 +56,6 @@ type VideoEncodingMeta = {
 /**
  * 将音频码率规范到合理范围（主要避免探测值过高导致编码器拒绝）
  */
-// 前端下拉框给的是格式名，ffmpeg 的编码器另有其名，直接透传会得到 "Audio codec mp3 is not available"
-export const AUDIO_CODEC_ALIAS: Record<string, string> = {
-    mp3: 'libmp3lame',
-    opus: 'libopus',
-    vorbis: 'libvorbis'
-};
-
 const normalizeAudioBitrate = (codec?: string, bitrate?: string): string | undefined => {
     if (!bitrate) return bitrate;
 
@@ -92,7 +67,8 @@ const normalizeAudioBitrate = (codec?: string, bitrate?: string): string | undef
     const unit: string = match[2].toLowerCase();
 
     // 当前仅针对 AAC/MP3 做上限限制，避免传入数百 Mbps 直接报错
-    const isAacOrMp3: boolean = !!codec && ['aac', 'mp3'].includes(codec.toLowerCase());
+    const codecName: string = codec ? (AUDIO_CODEC_ALIAS[codec] ?? codec).toLowerCase() : '';
+    const isAacOrMp3: boolean = ['aac', 'libfdk_aac', 'mp3', 'libmp3lame'].includes(codecName);
 
     if (!isAacOrMp3) return bitrate;
 
@@ -105,15 +81,6 @@ const normalizeAudioBitrate = (codec?: string, bitrate?: string): string | undef
 
     // 保持原有单位（默认为 k）
     return `${valueInKbps}${unit === 'm' ? 'k' : 'k'}`;
-};
-
-/** h264_amf/hevc_amf 的 -quality 是 0..2 的枚举（speed/balanced/quality），不能当 CRF 传。 */
-const qualityToAmfMap: Record<string, string> = {
-    'very_low': 'speed',
-    'low': 'speed',
-    'medium': 'balanced',
-    'high': 'quality',
-    'very_high': 'quality'
 };
 
 /**
@@ -263,7 +230,12 @@ export const resolveConcatEncoder = async (
 class TransformVideo {
     public static async transformVideoMedia(media: IMediaInfo, ctx: IpcMainEvent, resume?: IResumeSegment): Promise<void> {
         const appConf: IDefaultSettingConfig | null = getLocalConfigAsMain();
+        const isCompression: boolean = media.compressionRate !== undefined;
+        const compressionCrf: number | undefined = isCompression
+            ? compressionRateToCrf(media.compressionRate as number)
+            : undefined;
         const extName: string = path.extname(media.fullPath);
+        const sourceExt: string = extName.replace('.', '').toLowerCase();
         const outputBaseName: string = Media.getOutputMediaFileName(media.fullPath);
         // 更健壮地输出目录推断：优先使用配置中的绝对路径，否则回落到源文件所在目录
         const confOutputPath: string | undefined = appConf?.output?.outputPath?.trim();
@@ -273,43 +245,30 @@ class TransformVideo {
 
         mkdirSync(outputDir, {recursive: true});
 
-        // 根据用户选择的目标格式（optFormat）推断容器后缀
-        let outputExt: string = extName.replace('.', '').toLowerCase();
+        // 压缩默认保持源容器，但用户选了目标格式时以目标格式为准；普通转换继续遵循用户选择的 optFormat。
+        let outputExt: string = sourceExt;
 
-        if (media.optFormat) {
-            const lowerOpt: string = media.optFormat.toLowerCase();
-            const knownContainers: string[] = [
-                'mp4', 'm3u8', 'ts', 'mkv', 'avi', 'mov',
-                'webm', 'flv', 'wmv', 'mpg', 'mpeg', '3gp'
-            ];
+        if (isCompression) {
+            outputExt = resolveCompressionOutputExt(media);
+            if (!outputExt || outputExt === 'unknown')
+                throw new Error('The source video container could not be determined.');
+            media = {...media, optFormat: outputExt};
+        } else if (media.optFormat) {
+            const container: string | undefined = getOutputContainer(media.optFormat, 'video');
 
-            if (knownContainers.includes(lowerOpt)) {
-                outputExt = lowerOpt;
-            } else if (lowerOpt.includes('mp4'))
-                outputExt = 'mp4';
-            else if (lowerOpt.includes('m3u8'))
-                outputExt = 'm3u8';
-            else if (lowerOpt.includes('ts'))
-                outputExt = 'ts';
-            else if (lowerOpt.includes('mkv'))
-                outputExt = 'mkv';
-            else if (lowerOpt.includes('avi'))
-                outputExt = 'avi';
-            else if (lowerOpt.includes('mov'))
-                outputExt = 'mov';
-            else if (lowerOpt.includes('webm'))
-                outputExt = 'webm';
-            else if (lowerOpt.includes('flv'))
-                outputExt = 'flv';
-            else if (lowerOpt.includes('wmv'))
-                outputExt = 'wmv';
-            else if (lowerOpt.includes('3gp'))
-                outputExt = '3gp';
-            else if (lowerOpt.includes('mpg') || lowerOpt.includes('mpeg'))
-                outputExt = 'mpg';
+            if (container)
+                outputExt = container;
         }
 
-        let outputPath: string = Media.buildOutputPath(outputDir, outputBaseName, outputExt);
+        let outputPath: string = isCompression
+            ? resume?.outputPath ?? Media.buildCompressionOutputPath(
+            media.fullPath,
+            outputDir,
+            outputBaseName,
+            outputExt,
+            taskManager.getRegisteredOutputPaths()
+        )
+            : Media.buildOutputPath(outputDir, outputBaseName, outputExt);
 
         // For m3u8/HLS: output m3u8 and ts segments into a dedicated subfolder for easier discovery
         if (outputExt === 'm3u8') {
@@ -331,7 +290,6 @@ class TransformVideo {
         const totalSeconds: number = toSeconds(media.mediaInfo?.format?.duration);
 
         // 在“保持原画质 + 无额外参数 + 容器不变时，尝试直接流拷贝，可极大提升编码之速度
-        const sourceExt: string = extName.replace('.', '').toLowerCase();
         const sameContainer: boolean = outputExt === sourceExt;
 
         const hasVideoParams: boolean = !!media.videoParams && Object.keys(media.videoParams).length > 0;
@@ -340,7 +298,7 @@ class TransformVideo {
 
         const canCopyVideo: boolean = sameContainer && keepOriginalQuality && !hasVideoParams && !media.libs;
         const canCopyAudio: boolean = !media.noAudio && !hasAudioParams;
-        const useStreamCopy: boolean = canCopyVideo && (canCopyAudio || media.noAudio === true);
+        const useStreamCopy: boolean = !isCompression && canCopyVideo && (canCopyAudio || media.noAudio === true);
 
         // 续转注册（resume 时任务记录已在 TaskManager 里，重建会把检查点清零）
         if (!resume) {
@@ -415,7 +373,12 @@ class TransformVideo {
                 try {
                     await taskManager.finalize(media.id);
                 } catch (e) {
+                    if (taskManager.isPaused(media.id)) return;
                     Logger.error(`Task ${media.id} failed to stitch resumed segments: ${(e as Error).message}`);
+                    if (isCompression) {
+                        discardFile(partPath);
+                        discardFile(outputPath);
+                    }
                     taskManager.cleanup(media.id);
                     ctx.reply('main:on:task-end', {
                         id: media.id,
@@ -428,12 +391,13 @@ class TransformVideo {
                     return;
                 }
 
-                // 清理任务
-                taskManager.cleanup(media.id);
+                if (taskManager.isPaused(media.id)) return;
 
                 // ffmpeg 有可能以 0 退出却没有写出任何数据，这会被前端显示成"转换成功"然后打不开文件
                 if (isEmptyOutput(outputPath)) {
                     Logger.error(`Task ${media.id} ffmpeg exited without writing ${outputPath}`);
+                    if (isCompression) discardFile(outputPath);
+                    taskManager.cleanup(media.id);
                     ctx.reply('main:on:task-end', {
                         id: media.id,
                         progress: 100,
@@ -444,6 +408,35 @@ class TransformVideo {
                     });
                     return;
                 }
+
+                if (isCompression) {
+                    let validationError: string | null = null;
+
+                    try {
+                        validationError = await this.validateCompressionOutput(outputPath, media, ctx);
+                    } catch (e) {
+                        validationError = (e as Error).message || 'The compressed output could not be verified.';
+                    }
+
+                    if (taskManager.isPaused(media.id)) return;
+
+                    if (validationError) {
+                        Logger.error(`Task ${media.id} invalid compressed output: ${validationError}`);
+                        discardFile(outputPath);
+                        taskManager.cleanup(media.id);
+                        ctx.reply('main:on:task-end', {
+                            id: media.id,
+                            progress: 100,
+                            path: null,
+                            baseName: media.baseName,
+                            error: true,
+                            errorMessage: validationError
+                        });
+                        return;
+                    }
+                }
+
+                taskManager.cleanup(media.id);
 
                 // 补发一次 100% 进度，避免 Windows 下进度未满时前端卡住
                 ctx.reply('main:on:media-transform-progress', {
@@ -480,8 +473,13 @@ class TransformVideo {
                 }
                 // 清理任务
                 taskManager.cleanup(media.id);
-                // 硬件编码器在打开阶段失败时，ffmpeg 已经创建了输出文件但没有任何内容
-                discardEmptyOutput(partPath);
+                // 压缩失败不保留半成品；普通转换仍只清理已知的空文件。
+                if (isCompression) {
+                    discardFile(partPath);
+                    if (outputPath !== partPath) discardFile(outputPath);
+                } else {
+                    discardEmptyOutput(partPath);
+                }
                 console.error('Ffmpeg error:', err);
                 ctx.reply('main:on:media-transform-progress', {
                     id: media.id,
@@ -510,15 +508,23 @@ class TransformVideo {
         if (useStreamCopy) {
             // 单纯的容器内重封装：视频/音频按需 copy 或禁用音频，速度快
             ffmpegCommand.videoCodec('copy');
-            if (media.noAudio)
+            if (media.noAudio || !sourceHasAudio(media))
                 ffmpegCommand.noAudio();
             else
                 ffmpegCommand.audioCodec('copy');
         } else {
             // 需要重新编码时，按原有逻辑配置视频/音频编码参数
             if (appConf)
-                videoEncodingMeta = await this.configureVideoEncoding(ffmpegCommand, media, appConf);
-            this.configureAudioEncoding(ffmpegCommand, media);
+                videoEncodingMeta = await this.configureVideoEncoding(
+                    ffmpegCommand,
+                    media,
+                    appConf,
+                    compressionCrf
+                );
+            if (isCompression)
+                this.configureCompressionAudioEncoding(ffmpegCommand, media);
+            else
+                this.configureAudioEncoding(ffmpegCommand, media);
         }
 
         // 开始转码
@@ -536,40 +542,37 @@ class TransformVideo {
     private static async configureVideoEncoding(
         ffmpegCommand: FfmpegCommand,
         media: IMediaInfo,
-        appConf: IDefaultSettingConfig
+        appConf: IDefaultSettingConfig,
+        compressionCrf?: number
     ): Promise<VideoEncodingMeta> {
         // 从配置中获取 GPU 加速设置，确保不被 media.videoParams 覆盖
         const gpuAccelerationFromConfig: boolean =
             appConf?.output?.codecType === 'GPU' && os.platform() !== 'linux';
         const hardwareEncoderFromConfig: string | undefined = appConf?.output?.codecMethod;
 
-        // 合并参数：优先使用配置中的 GPU 设置，然后使用 media.videoParams 的其他参数
-        const videoParams: VideoEncodingParams = {
-            ...media.videoParams,
-            gpuAcceleration: gpuAccelerationFromConfig,
-            hardwareEncoder: hardwareEncoderFromConfig
-        };
+        // 压缩模式只继承编码器、目标分辨率和像素格式，避免源 bitrate/profile 等参数与 CRF 冲突。
+        const videoParams: VideoEncodingParams = compressionCrf === undefined
+            ? {
+                ...media.videoParams,
+                gpuAcceleration: gpuAccelerationFromConfig,
+                hardwareEncoder: hardwareEncoderFromConfig
+            }
+            : {
+                width: media.videoParams.width || media.videoParams.originWidth,
+                height: media.videoParams.height || media.videoParams.originHeight,
+                originWidth: media.videoParams.originWidth,
+                originHeight: media.videoParams.originHeight,
+                codec: media.videoParams.codec,
+                pixFmt: media.videoParams.pixFmt,
+                gpuAcceleration: gpuAccelerationFromConfig,
+                hardwareEncoder: hardwareEncoderFromConfig
+            };
 
         // 目标封装格式（容器），优先使用 optFormat，其次使用源文件后缀
         const container: string = getContainer(media);
 
-        // 不同容器对编解码器支持情况
-        const containerCodecSupport: Record<string, string[]> = {
-            mp4: ['h264', 'hevc'],
-            m3u8: ['h264', 'hevc'],
-            ts: ['h264', 'hevc'],
-            mkv: ['h264', 'hevc', 'vp9'],
-            avi: ['h264'], // 仅保留 H.264
-            mov: ['h264', 'hevc'],
-            webm: ['vp9'],
-            flv: ['h264'],
-            wmv: ['h264'],
-            mpg: ['h264'],
-            mpeg: ['h264'],
-            '3gp': ['h264']
-        };
-
-        const supportedCodecs: string[] = containerCodecSupport[container] || ['h264', 'hevc', 'vp9'];
+        // 容器能力与前端格式菜单共用同一份注册表
+        const supportedCodecs: string[] = getSupportedVideoCodecs(container);
 
         // 用户选择的目标视频编解码器（前端传入的是 'h264' | 'hevc' | 'vp9'）
         let selectedCodec: string = (videoParams.codec || (media.isH265 ? 'hevc' : 'h264')).toLowerCase();
@@ -604,11 +607,17 @@ class TransformVideo {
         if (hardwareEncoder) {
             ffmpegCommand.videoCodec(hardwareEncoder.encoder); // 例如 h264_nvenc / hevc_videotoolbox
 
-            // 配置硬件编码器参数
-            this.configureHardwareEncoder(ffmpegCommand, media, hardwareEncoder.suffix, !needsScale);
+            // 硬件编码器使用各自的 CQ/CRF/QP/q:v 语法。
+            this.configureHardwareEncoder(
+                ffmpegCommand,
+                media,
+                hardwareEncoder.suffix,
+                !needsScale,
+                compressionCrf
+            );
         } else {
-            // CPU 编码：优先使用前端传入的 libs，其次使用 selectedCodec
-            if (media.libs && media.libs.trim().length > 0) {
+            // 压缩模式忽略前端 libs，确保实际编码器与质量轴一致。
+            if (compressionCrf === undefined && media.libs && media.libs.trim().length > 0) {
                 // libs 形如 "-c:v libx264"，直接拆分为 ffmpeg 参数
                 ffmpegCommand.addOutputOptions(media.libs.trim().split(/\s+/));
             } else if (selectedCodec) {
@@ -622,19 +631,26 @@ class TransformVideo {
             }
         }
         // 硬件编码的质量已由 configureHardwareEncoder 按编码器自己的语法设置好，
-        // 这里不再叠加 CRF/码率/像素格式：nvenc 用 -cq、qsv 用 -crf、amf 用 -qp_i/-qp_p、videotoolbox 用 -q:v，
+        // 这里不再叠加 CRF/码率/像素格式：nvenc 用 -cq、qsv 用 ICQ/global_quality、amf 用 -qp_i/-qp_p、videotoolbox 用 -q:v，
         // 且各家硬件编码器只接受 nv12/p010 等固定像素格式，透传源文件的 yuv444p/10bit 会被拒绝。
         const isVideoToolbox: boolean = useHardwareAcceleration && hardwareEncoderSuffix === 'videotoolbox';
 
-        this.applyQualitySettings(
-            ffmpegCommand,
-            media,
-            videoParams,
-            isVideoToolbox,
-            useHardwareAcceleration,
-            useHardwareAcceleration,
-            useHardwareAcceleration
-        );
+        if (compressionCrf === undefined) {
+            this.applyQualitySettings(
+                ffmpegCommand,
+                media,
+                videoParams,
+                isVideoToolbox,
+                useHardwareAcceleration,
+                useHardwareAcceleration,
+                useHardwareAcceleration
+            );
+        } else if (!useHardwareAcceleration) {
+            ffmpegCommand.addOutputOptions(['-crf', String(compressionCrf)]);
+            // libvpx-vp9 的 -crf 只有配合 -b:v 0 才是恒定质量模式，否则仍受默认码率上限约束
+            if (selectedCodec === 'vp9')
+                ffmpegCommand.addOutputOptions(['-b:v', '0']);
+        }
 
         // 应用分辨率设置
         this.applyResolutionSettings(ffmpegCommand, media, videoParams);
@@ -685,13 +701,16 @@ class TransformVideo {
         ffmpegCommand: FfmpegCommand,
         media: IMediaInfo,
         hardwareEncoderSuffix: string,
-        allowHardwareDecoding: boolean
+        allowHardwareDecoding: boolean,
+        compressionCrf?: number
     ): void {
         const quality = (media.quality || 'medium') as MediaQuality;
 
         if (hardwareEncoderSuffix === 'videotoolbox') {
-            // VideoToolbox 使用 -q:v 而不是 -crf
-            const qValue: string = quality === 'original' ? '15' : qualityToQValueMap[quality] || '30';
+            // VideoToolbox 使用 -q:v 而不是 -crf；压缩轴数值越高，q:v 越大。
+            const qValue: string = compressionCrf === undefined
+                ? qualityToQValueMap[quality]
+                : String(Math.min(70, Math.max(20, Math.round(20 + (compressionCrf - 18) * 50 / 14))));
 
             // VideoToolbox 硬件编码器配置
             this.setupHardwareDecoding(ffmpegCommand, media, 'videotoolbox', allowHardwareDecoding);
@@ -705,7 +724,9 @@ class TransformVideo {
             // NVIDIA NVENC 硬件编码器配置
             this.setupHardwareDecoding(ffmpegCommand, media, 'cuda', allowHardwareDecoding);
 
-            const crfValue: string = quality === 'original' ? '18' : qualityToCrfMap[quality] || '23';
+            const crfValue: string = compressionCrf === undefined
+                ? qualityToCrfMap[quality]
+                : String(compressionCrf);
 
             ffmpegCommand.addOutputOptions(['-preset', 'p4']);
             ffmpegCommand.addOutputOptions(['-rc', 'vbr']);
@@ -715,10 +736,13 @@ class TransformVideo {
             // Intel QSV 硬件编码器配置
             this.setupHardwareDecoding(ffmpegCommand, media, 'qsv', allowHardwareDecoding);
 
-            const crfValue: string = quality === 'original' ? '18' : qualityToCrfMap[quality] || '23';
+            const crfValue: string = compressionCrf === undefined
+                ? qualityToCrfMap[quality]
+                : String(compressionCrf);
 
             ffmpegCommand.addOutputOptions(['-preset', 'medium']);
-            ffmpegCommand.addOutputOptions(['-crf', crfValue]);
+            // QSV 不读取 AVCodecContext 的 CRF 别名，必须显式启用 ICQ 并设置 global_quality。
+            ffmpegCommand.addOutputOptions(['-rc', 'icq', '-global_quality', crfValue]);
         } else if (hardwareEncoderSuffix === 'amf') {
             // AMD AMF 硬件编码器配置
             this.setupHardwareDecoding(ffmpegCommand, media, 'd3d11va', allowHardwareDecoding);
@@ -726,8 +750,12 @@ class TransformVideo {
             // AMF 没有 -quality_preset，且 -quality 是 speed/balanced/quality 三档枚举，
             // 把 CRF 数字（如 23）直接塞进去会得到 "Value 23.000000 for parameter 'quality' out of range [0 - 2]"，
             // ffmpeg 在解析参数阶段就退出，输出文件根本没被创建。质量数值只能走 -qp_i/-qp_p。
-            const qualityMode: string = qualityToAmfMap[quality] || 'balanced';
-            const qpValue: string = quality === 'original' ? '18' : qualityToCrfMap[quality] || '23';
+            const qualityMode: string = compressionCrf === undefined
+                ? qualityToAmfMap[quality]
+                : 'balanced';
+            const qpValue: string = compressionCrf === undefined
+                ? qualityToCrfMap[quality]
+                : String(compressionCrf);
 
             ffmpegCommand.addOutputOptions(['-quality', qualityMode]);
             ffmpegCommand.addOutputOptions(['-rc', 'cqp']);
@@ -777,7 +805,7 @@ class TransformVideo {
         // 使用原始质量，不应用任何调整
         if (quality === ('original' as MediaQuality)) return;
 
-        const settings: Partial<VideoEncodingParams> = qualitySettings[quality] || {};
+        const settings = qualitySettings[quality];
 
         // VideoToolbox 不使用 bitrate 和 CRF，只使用 q:v（已在上面设置）
         if (!isVideoToolbox) {
@@ -812,6 +840,79 @@ class TransformVideo {
             `-vf scale=${videoParams.width}:${videoParams.height}:flags=lanczos`);
     }
 
+    private static async validateCompressionOutput(
+        outputPath: string,
+        media: IMediaInfo,
+        ctx: IpcMainEvent
+    ): Promise<string | null> {
+        const output: FfprobeData = await Ffmpeg.getMediaInfo(outputPath, ctx);
+        const isRealVideo = (stream: FfprobeStream): boolean =>
+            stream.codec_type === 'video' && !audioTrackVideoTypes.includes(stream.codec_name ?? '');
+        const sourceVideo = media.mediaInfo.streams.find(isRealVideo);
+        const outputVideo = output.streams.find(isRealVideo);
+
+        if (!outputVideo || !outputVideo.width || !outputVideo.height)
+            return 'The compressed output does not contain a valid video stream.';
+
+        if (sourceVideo?.width && sourceVideo?.height) {
+            // 与目标分辨率比对（未设置目标时即源分辨率），旋转 90° 的产物也算命中
+            const targetWidth: number = media.videoParams?.width || sourceVideo.width;
+            const targetHeight: number = media.videoParams?.height || sourceVideo.height;
+            const sameSize: boolean = outputVideo.width === targetWidth && outputVideo.height === targetHeight;
+            const rotatedSize: boolean = outputVideo.width === targetHeight && outputVideo.height === targetWidth;
+
+            if (!sameSize && !rotatedSize)
+                return 'The compressed output resolution does not match the target.';
+        }
+
+        const outputDuration: number = toSeconds(output.format?.duration);
+
+        if (outputDuration <= 0) return 'The compressed output has no valid duration.';
+
+        const sourceDuration: number = toSeconds(media.mediaInfo.format?.duration);
+
+        if (sourceDuration > 0 && Math.abs(outputDuration - sourceDuration) > Math.max(1, sourceDuration * 0.02))
+            return 'The compressed output duration differs significantly from the source.';
+
+        const sourceHasAudio: boolean = media.mediaInfo.streams.some(
+            (stream: FfprobeStream): boolean => stream.codec_type === 'audio'
+        );
+        const outputHasAudio: boolean = output.streams.some(
+            (stream: FfprobeStream): boolean => stream.codec_type === 'audio'
+        );
+
+        if (!media.noAudio && sourceHasAudio && !outputHasAudio)
+            return 'The compressed output is missing the source audio track.';
+
+        return null;
+    }
+
+    private static configureCompressionAudioEncoding(
+        ffmpegCommand: FfmpegCommand,
+        media: IMediaInfo
+    ): void {
+        if (media.noAudio || !sourceHasAudio(media)) {
+            ffmpegCommand.noAudio();
+            return;
+        }
+
+        // 同容器（或目标容器接受源音频编码）时流拷贝；容器变更导致编码不被接受时才转码
+        const container: string = getContainer(media);
+        const sourceExt: string = path.extname(media.fullPath).replace('.', '').toLowerCase();
+        const sourceContainer: string | undefined = getOutputContainer(sourceExt, 'video');
+        const sameContainer: boolean = (getOutputContainer(container, 'video') ?? container) === (sourceContainer ?? sourceExt);
+        const sourceCodec: string = media.mediaInfo.streams.find(
+            (stream: FfprobeStream): boolean => stream.codec_type === 'audio'
+        )?.codec_name ?? '';
+
+        if (sameContainer || containerAcceptsAudioCodec(container, sourceCodec, 'video')) {
+            ffmpegCommand.audioCodec('copy');
+            return;
+        }
+
+        this.configureAudioEncoding(ffmpegCommand, media);
+    }
+
     /**
      * 设置音频编码
      * **/
@@ -819,8 +920,9 @@ class TransformVideo {
         ffmpegCommand: FfmpegCommand,
         media: IMediaInfo
     ): void {
-        // 用户选择“无音频”则直接禁用音频轨
-        if (media.noAudio) {
+        // 用户选择“无音频”或源就没有音频轨时禁用音频输出；
+        // 无音频轨的视频即使界面渲染了音频选项，后端也不采用这些参数（写了只会让 ffmpeg 多套一层无意义的编码配置）
+        if (media.noAudio || !sourceHasAudio(media)) {
             ffmpegCommand.noAudio();
             return;
         }
@@ -828,53 +930,34 @@ class TransformVideo {
         // 推断目标容器
         const container: string = getContainer(media);
 
-        // 拆出用户传入的参数，后续按容器填补默认值 / 做兼容处理
-        let codec: string | undefined = media.audioParams?.codec;
-        let bitrate: string | undefined = media.audioParams?.bitrate;
+        // 按注册表中的视频容器策略选择音频编码器和默认码率
+        const encoding: { codec: string; bitrate?: string } = resolveAudioEncoding(
+            container,
+            media.audioParams?.codec,
+            media.audioParams?.bitrate,
+            'video'
+        );
+        const codec: string = encoding.codec;
+        const bitrate: string | undefined = normalizeAudioBitrate(codec, encoding.bitrate);
         const sampleRate: number | undefined = media.audioParams?.sampleRate;
         let channels: number | undefined = media.audioParams?.channels;
 
-        // 按容器限制可用的音频编码器，并设置合理默认值
-        switch (container) {
-            case 'webm':
-                // WebM 规范推荐 Opus/Vorbis，这里统一使用 libopus
-                if (!codec || !['opus', 'libopus', 'vorbis', 'libvorbis'].includes(codec))
-                    codec = 'libopus';
-                if (!bitrate)
-                    bitrate = '160k';
-                break;
-            case 'flv':
-                // FLV 只支持 AAC / MP3
-                if (!codec || !['aac', 'mp3'].includes(codec))
-                    codec = 'aac';
-                if (!bitrate)
-                    bitrate = '128k';
-                break;
-            case 'wmv':
-                if (!codec)
-                    codec = 'wmav2';// WMV 默认使用 WMA（wmav2），提高兼容性
-                if (!bitrate)
-                    bitrate = '160k';
-                break;
-            default:
-                if (!codec)
-                    codec = 'aac';// 其它容器保持 AAC 默认
-                if (!bitrate)
-                    bitrate = '192k';
-        }
-
-        // 避免探测到异常高的码率导致编码器拒绝
-        bitrate = normalizeAudioBitrate(codec, bitrate);
         if (!channels)
             channels = 2;
 
+        // 编码器对采样率/码率有硬约束，越界参数会让 ffmpeg 打不开编码器
+        const params: {
+            bitrate?: string;
+            sampleRate?: number
+        } = normalizeAudioOutputParams(codec, bitrate, sampleRate, channels);
+
         // 实际写入 Ffmpeg 参数
         if (codec)
-            ffmpegCommand.audioCodec(AUDIO_CODEC_ALIAS[codec] ?? codec);
-        if (bitrate)
-            ffmpegCommand.audioBitrate(bitrate);
-        if (sampleRate)
-            ffmpegCommand.audioFrequency(sampleRate);
+            ffmpegCommand.audioCodec(codec);
+        if (params.bitrate)
+            ffmpegCommand.audioBitrate(params.bitrate);
+        if (params.sampleRate)
+            ffmpegCommand.audioFrequency(params.sampleRate);
         if (channels)
             ffmpegCommand.audioChannels(channels);
     }

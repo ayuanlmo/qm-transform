@@ -32,7 +32,7 @@ const TaskEndToast = () => {
                     ? t('errMessage.conversionFailedMessage', {name: baseName, message: errorMessage ?? ''})
                     : t('mediaFile.options.conversionSuccessMessage', {name: baseName})}
                 footer={
-                    error || !path ? undefined : 
+                    error || !path ? undefined :
                         <Link
                             onClick={(): void => {
                                 sendIpcMessage('window:on:open-directory', path);
@@ -40,7 +40,7 @@ const TaskEndToast = () => {
                         >
                             {openInSystemLabel}
                         </Link>
-                    
+
                 }
                 surface={
                     <>

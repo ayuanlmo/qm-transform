@@ -144,7 +144,7 @@ class TaskManager {
         if (!task || task.startSeconds <= 0 || task.totalSeconds <= 0) return percent;
 
         const segmentSeconds: number = parseTimemark(timemark) ?? 0;
-        const global: number = Math.round(((task.startSeconds + segmentSeconds) / task.totalSeconds) * 100);
+        const global: number = Math.round((task.startSeconds + segmentSeconds) / task.totalSeconds * 100);
 
         task.lastPercent = Math.max(task.lastPercent, Math.min(global, 99));
 
@@ -193,110 +193,6 @@ class TaskManager {
         return task.pausing;
     }
 
-    private async pauseSegment(taskId: string, task: ITaskProcess): Promise<boolean> {
-        const proc: ChildProcess = task.process as ChildProcess;
-        const partPath: string = task.partPath ?? (task.outputPath as string);
-
-        // 先置位再收尾：'q' 之后 ffmpeg 以退出码 0 正常结束，
-        // 转码回调里的 isPaused 判断依赖它跳过"任务完成"上报。
-        task.isPaused = true;
-
-        const graceful: boolean = await this.stopGracefully(taskId, proc);
-
-        if (!graceful)
-            Logger.error(`Task ${taskId} did not exit within ${PAUSE_GRACE_MS / 1000}s and was killed; its index is gone`);
-
-        // 只有自然收尾的分段才有完整索引，探测不到时长就说明这一段不可用
-        const written: number = graceful ? await probeDurationSeconds(partPath) : 0;
-
-        task.partPath = undefined;
-        task.process = undefined;
-        task.pid = 0;
-
-        if (written <= 0) {
-            // 还没写出一帧就暂停（或被打断）：此刻产物只是个打不开的半截文件，删掉后从 0 重来
-            discardFile(partPath);
-            task.startSeconds = 0;
-            Logger.info(`Task ${taskId} paused with nothing preserved, resume will restart from 0`);
-            return true;
-        }
-
-        if (partPath === task.outputPath) {
-            // 第一段本来就写在产物路径上，它自身已是完整可播放的片段，无需合并
-            task.startSeconds = written;
-            Logger.info(`Task ${taskId} paused at ${written.toFixed(2)}s (${Math.round((written / task.totalSeconds) * 100)}%)`);
-            return true;
-        }
-
-        try {
-            await mergeSegment(task.outputPath as string, partPath, task.outputPath as string);
-            task.startSeconds += written;
-            Logger.info(`Task ${taskId} paused at ${task.startSeconds.toFixed(2)}s (${Math.round((task.startSeconds / task.totalSeconds) * 100)}%)`);
-        } catch (e) {
-            // 合并失败不该吞掉已有成果：丢掉本段，恢复时从上一个检查点重转
-            discardFile(partPath);
-            task.ctx?.reply('main:on:error', {
-                type: 'task-segment-merge-failed',
-                message: `The last ${written.toFixed(1)}s could not be merged and will be re-encoded.`,
-                mediaFile: task.inputPath
-            });
-            Logger.error(`Task ${taskId} failed to merge the paused segment: ${(e as Error).message}`);
-        }
-
-        return true;
-    }
-
-    /**
-     * @method stopGracefully
-     * @description 请 ffmpeg 自己结束并等它退出，超时才升级为强杀——被强杀的 mp4 没有 moov，
-     * 只能当废段处理，所以这里宁可多等。
-     * **/
-    private stopGracefully(taskId: string, proc: ChildProcess): Promise<boolean> {
-        return new Promise<boolean>((resolve): void => {
-            let settled = false;
-
-            const finish = (graceful: boolean): void => {
-                if (settled) return;
-                settled = true;
-                clearTimeout(graceTimer);
-                resolve(graceful);
-            };
-
-            const onExit = (): void => finish(true);
-
-            const onKilled = (): void => {
-                // 句柄还没释放就删文件，Windows 会直接失败
-                setTimeout((): void => finish(false), FORCE_KILL_SETTLE_MS);
-            };
-
-            const graceTimer = setTimeout((): void => {
-                Logger.warn(`Task ${taskId} is still running after the pause grace period, killing it`);
-                proc.removeListener('close', onExit);
-                proc.once('close', onKilled);
-
-                try {
-                    proc.kill('SIGKILL');
-                } catch (e) {
-                    Logger.error(`Task ${taskId} could not be killed: ${(e as Error).message}`);
-                    finish(false);
-                }
-            }, PAUSE_GRACE_MS);
-
-            proc.once('close', onExit);
-
-            // ffmpeg 可能已经自己退出，此时写 stdin 只会抛 EPIPE
-            proc.stdin?.once('error', (e: Error): void => {
-                Logger.warn(`Task ${taskId} stdin closed before pause: ${e.message}`);
-            });
-
-            try {
-                proc.stdin?.write('q\n');
-            } catch (e) {
-                Logger.warn(`Task ${taskId} graceful quit failed: ${(e as Error).message}`);
-            }
-        });
-    }
-
     /**
      * Resume task: 从检查点起开一个新的续转分段
      */
@@ -327,7 +223,7 @@ class TaskManager {
         const startSeconds: number = task.startSeconds;
 
         // 已有成品片段时必须写到新分段，直接写 outputPath 会把它截断
-        task.partPath = startSeconds > 0 ? partPathFor(outputPath, ++task.partSeq) : outputPath;
+        task.partPath = startSeconds > 0 ? partPathFor(outputPath, task.partSeq += 1) : outputPath;
         task.isPaused = false;
 
         try {
@@ -428,6 +324,14 @@ class TaskManager {
         await mergeSegment(task.outputPath, partPath, task.outputPath);
     }
 
+    public getRegisteredOutputPaths(): Set<string> {
+        return new Set(
+            Array.from(this.tasks.values())
+                .map((task: ITaskProcess): string | undefined => task.outputPath)
+                .filter((outputPath: string | undefined): outputPath is string => !!outputPath)
+        );
+    }
+
     /**
      * Check if task is paused
      */
@@ -499,6 +403,110 @@ class TaskManager {
         });
 
         this.tasks.clear();
+    }
+
+    private async pauseSegment(taskId: string, task: ITaskProcess): Promise<boolean> {
+        const proc: ChildProcess = task.process as ChildProcess;
+        const partPath: string = task.partPath ?? (task.outputPath as string);
+
+        // 先置位再收尾：'q' 之后 ffmpeg 以退出码 0 正常结束，
+        // 转码回调里的 isPaused 判断依赖它跳过"任务完成"上报。
+        task.isPaused = true;
+
+        const graceful: boolean = await this.stopGracefully(taskId, proc);
+
+        if (!graceful)
+            Logger.error(`Task ${taskId} did not exit within ${PAUSE_GRACE_MS / 1000}s and was killed; its index is gone`);
+
+        // 只有自然收尾的分段才有完整索引，探测不到时长就说明这一段不可用
+        const written: number = graceful ? await probeDurationSeconds(partPath) : 0;
+
+        task.partPath = undefined;
+        task.process = undefined;
+        task.pid = 0;
+
+        if (written <= 0) {
+            // 还没写出一帧就暂停（或被打断）：此刻产物只是个打不开的半截文件，删掉后从 0 重来
+            discardFile(partPath);
+            task.startSeconds = 0;
+            Logger.info(`Task ${taskId} paused with nothing preserved, resume will restart from 0`);
+            return true;
+        }
+
+        if (partPath === task.outputPath) {
+            // 第一段本来就写在产物路径上，它自身已是完整可播放的片段，无需合并
+            task.startSeconds = written;
+            Logger.info(`Task ${taskId} paused at ${written.toFixed(2)}s (${Math.round(written / task.totalSeconds * 100)}%)`);
+            return true;
+        }
+
+        try {
+            await mergeSegment(task.outputPath as string, partPath, task.outputPath as string);
+            task.startSeconds += written;
+            Logger.info(`Task ${taskId} paused at ${task.startSeconds.toFixed(2)}s (${Math.round(task.startSeconds / task.totalSeconds * 100)}%)`);
+        } catch (e) {
+            // 合并失败不该吞掉已有成果：丢掉本段，恢复时从上一个检查点重转
+            discardFile(partPath);
+            task.ctx?.reply('main:on:error', {
+                type: 'task-segment-merge-failed',
+                message: `The last ${written.toFixed(1)}s could not be merged and will be re-encoded.`,
+                mediaFile: task.inputPath
+            });
+            Logger.error(`Task ${taskId} failed to merge the paused segment: ${(e as Error).message}`);
+        }
+
+        return true;
+    }
+
+    /**
+     * @method stopGracefully
+     * @description 请 ffmpeg 自己结束并等它退出，超时才升级为强杀——被强杀的 mp4 没有 moov，
+     * 只能当废段处理，所以这里宁可多等。
+     * **/
+    private stopGracefully(taskId: string, proc: ChildProcess): Promise<boolean> {
+        return new Promise<boolean>((resolve): void => {
+            let settled = false;
+
+            const finish = (graceful: boolean): void => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(graceTimer);
+                resolve(graceful);
+            };
+
+            const onExit = (): void => finish(true);
+
+            const onKilled = (): void => {
+                // 句柄还没释放就删文件，Windows 会直接失败
+                setTimeout((): void => finish(false), FORCE_KILL_SETTLE_MS);
+            };
+
+            const graceTimer = setTimeout((): void => {
+                Logger.warn(`Task ${taskId} is still running after the pause grace period, killing it`);
+                proc.removeListener('close', onExit);
+                proc.once('close', onKilled);
+
+                try {
+                    proc.kill('SIGKILL');
+                } catch (e) {
+                    Logger.error(`Task ${taskId} could not be killed: ${(e as Error).message}`);
+                    finish(false);
+                }
+            }, PAUSE_GRACE_MS);
+
+            proc.once('close', onExit);
+
+            // ffmpeg 可能已经自己退出，此时写 stdin 只会抛 EPIPE
+            proc.stdin?.once('error', (e: Error): void => {
+                Logger.warn(`Task ${taskId} stdin closed before pause: ${e.message}`);
+            });
+
+            try {
+                proc.stdin?.write('q\n');
+            } catch (e) {
+                Logger.warn(`Task ${taskId} graceful quit failed: ${(e as Error).message}`);
+            }
+        });
     }
 }
 

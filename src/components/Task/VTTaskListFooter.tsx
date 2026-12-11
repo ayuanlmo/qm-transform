@@ -5,7 +5,9 @@ import {Select} from "@fluentui/react-components";
 import {useTranslation} from "react-i18next";
 import {useDispatch, useSelector} from "react-redux";
 import {RootState} from "../../store";
-import {codecOptions, getAvailableResolutions} from "../VT/const";
+import {getAvailableResolutions} from "../VT/const";
+import {getFormatChangePatch} from "../../const/mediaOptions";
+import {getEffectiveVideoCodec} from "../../../bin/MediaTypes";
 import type {IVTBatchState} from "../../store/VTTStore";
 import {
     updateCurrentVTTaskItem,
@@ -17,7 +19,7 @@ import {
 } from "../../store/VTTStore";
 import {sendIpcMessage} from "../../bin/IPC";
 import {useMainEventListener} from "../../bin/Hooks";
-import {IFormatType, videoFormatType} from "../../const/formatType";
+import {IFormatType, videoCodecOptions, videoFormatType} from "../../const/formatType";
 
 const VTTaskListFooter: React.FC = (): React.JSX.Element => {
     const {t} = useTranslation();
@@ -39,15 +41,18 @@ const VTTaskListFooter: React.FC = (): React.JSX.Element => {
     const handleBatchFormatChange = (formatName: string): void => {
         setBatchFormat(formatName);
 
-        // 批量更新所有任务的目标格式
+        // 批量更新所有任务的目标格式，视频/音频编码器一并归一化写回（容器变了旧 codec 可能不被接受）
         currentVTTask.forEach((task: IMediaInfo): void => {
             dispatch(updateCurrentVTTaskItem({
                 id: task.id,
-                changes: {
-                    optFormat: formatName
-                }
+                changes: getFormatChangePatch(formatName, 'video', task)
             }));
         });
+
+        // 本地批量编码器选择同样跟着新容器归一化
+        if (batchCodec) {
+            setBatchCodec(getEffectiveVideoCodec(formatName, batchCodec));
+        }
     };
 
     const handleBatchCodecChange = (codec: string): void => {
@@ -196,8 +201,8 @@ const VTTaskListFooter: React.FC = (): React.JSX.Element => {
         }
 
         const options = allowedCodecValues
-            ? codecOptions.filter((item) => allowedCodecValues?.includes(item.value))
-            : codecOptions;
+            ? videoCodecOptions.filter((item) => allowedCodecValues?.includes(item.value))
+            : videoCodecOptions;
 
         return (
             <Select
@@ -221,7 +226,7 @@ const VTTaskListFooter: React.FC = (): React.JSX.Element => {
                 }
             </Select>
         );
-    }, [batchCodec, batchFormat, hasTask, t]);
+    }, [batchCodec, batchFormat, hasTask, t, videoCodecOptions]);
 
     // 计算批量分辨率选项（取所有任务中的最小分辨率作为上限）
     const batchResolutionOptions = useMemo(() => {

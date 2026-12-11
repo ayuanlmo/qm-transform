@@ -3,12 +3,11 @@ import {useState} from "react";
 import {sendIpcMessage} from "../../bin/IPC";
 import {Button, DialogActions, DialogBody, DialogContent, DialogTrigger, Tooltip} from "@fluentui/react-components";
 import {useTranslation} from "react-i18next";
-import Global from "../../utils/Global";
-import type OS from 'node:os';
+import {qm} from "../../utils/Global";
 import {useMainEventListener} from "../../bin/Hooks";
 import Fluent from '../FluentTemplates';
 
-const isWin32: boolean = Global.requireNodeModule<typeof OS>('os').platform() === 'win32';
+const isWin32: boolean = qm.system.platform === 'win32';
 
 /**
  * @description HeaderController_win32 适用于Windows系统的HeaderController(最小化、最大化、关闭)

@@ -8,6 +8,7 @@
     "outDir": "build",
     "jsx": "react-jsx",
     "resolveJsonModule": true,
+    "removeComments": true,
     "baseUrl": ".",
     "lib": [
       "esnext",
@@ -23,9 +24,15 @@
     "app.ts",
     "main.ts",
     "DevTools.ts",
+    "shared",
     "types/global.d.ts"
   ],
   "exclude": [
     "node_modules"
+  ],
+  "references": [
+    {
+      "path": "./tsconfig.tooling.json"
+    }
   ]
 }

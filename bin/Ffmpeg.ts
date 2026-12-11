@@ -8,13 +8,7 @@ import path from "path";
 import {existsSync} from "node:fs";
 import {ChildProcess, spawn} from "node:child_process";
 import Logger from "../lib/Logger";
-import {
-    classifyProbeStderr,
-    distillStderr,
-    MediaErrorCode,
-    MediaProbeError,
-    validateMediaFile
-} from "./MediaError";
+import {classifyProbeStderr, distillStderr, MediaErrorCode, MediaProbeError, validateMediaFile} from "./MediaError";
 
 export {MediaErrorCode, MediaProbeError} from "./MediaError";
 
@@ -83,81 +77,7 @@ const report = (ctx: IpcMainEvent | undefined, error: MediaProbeError): void => 
  * **/
 class Ffmpeg {
     /**
-     * @method runRender
-     * @param {string[]} args - ffmpeg 参数
-     * @param {string} mediaFile - 源媒体路径（仅用于错误上下文）
-     * @param {string} outputPath - 产物路径
-     * @param {MediaErrorCode} failCode - 失败时上报的错误码
-     * @param {IpcMainEvent} [ctx]
-     * @returns {Promise<string>} - 产物路径
-     * @description spawn 一个一次性的 ffmpeg 渲染进程。必须同时监听 exit 与 error，
-     * 否则二进制缺失时只有 error 事件，Promise 将永不 settle 并挂死调用方。
-     * **/
-    private static runRender(
-        args: string[],
-        mediaFile: string,
-        outputPath: string,
-        failCode: MediaErrorCode,
-        ctx?: IpcMainEvent
-    ): Promise<string> {
-        return new Promise((resolve, reject): void => {
-            if (!ffmpegPath) {
-                const err = new MediaProbeError('media-binary-missing', mediaFile, 'FFmpeg runtime is unavailable.');
-                report(ctx, err);
-                reject(err);
-                return;
-            }
-
-            let stderr = '';
-            let settled = false;
-            let proc: ChildProcess;
-
-            try {
-                proc = spawn(ffmpegPath, args, {windowsHide: true});
-            } catch (e) {
-                const err = new MediaProbeError(failCode, mediaFile, distillStderr((e as Error).message), (e as Error).message);
-                report(ctx, err);
-                reject(err);
-                return;
-            }
-
-            const settle = (fn: () => void): void => {
-                if (settled) return;
-                settled = true;
-                clearTimeout(timer);
-                fn();
-            };
-
-            const fail = (err: MediaProbeError): void => {
-                settle((): void => {
-                    report(ctx, err);
-                    reject(err);
-                });
-            };
-
-            const timer = setTimeout((): void => {
-                proc.kill('SIGKILL');
-                fail(new MediaProbeError(failCode, mediaFile, `Timed out after ${RENDER_TIMEOUT_MS / 1000}s.`, stderr));
-            }, RENDER_TIMEOUT_MS);
-
-            proc.stderr?.on('data', (chunk: Buffer): void => {
-                stderr += chunk.toString();
-            });
-            proc.on('error', (e: Error): void => {
-                fail(new MediaProbeError(failCode, mediaFile, distillStderr(e.message), e.message));
-            });
-            proc.on('close', (code: number | null): void => {
-                if (code === 0) {
-                    settle((): void => resolve(outputPath));
-                    return;
-                }
-                fail(new MediaProbeError(failCode, mediaFile, distillStderr(stderr), stderr));
-            });
-        });
-    }
-
-/**
- * @method isEncoderAvailable
+     * @method isEncoderAvailable
      * @param {string} encoder - 编码器名，如 h264_qsv
      * @returns {Promise<boolean>}
      * @description 编码器出现在 `-encoders` 列表里并不代表真的能用：h264_amf 在 ffmpeg 构建里始终存在，
@@ -171,7 +91,7 @@ class Ffmpeg {
         if (!ffmpegPath) return false;
 
         const available: boolean = await new Promise<boolean>((resolve): void => {
-            let proc: ChildProcess;
+            let proc: ChildProcess | null = null;
 
             try {
                 proc = spawn(ffmpegPath, [
@@ -258,24 +178,6 @@ class Ffmpeg {
             bitrate: audioStream.bit_rate?.toString() ?? defaultAudioParams.bitrate,
             codec: audioStream.codec_name ?? defaultAudioParams.codec
         } : defaultAudioParams;
-    }
-
-    /**
-     * @method calculateFrameRate
-     * @param {string} [rFrameRate] 帧速率
-     * @param {string} [avgFrameRate] 平均帧速率
-     * @returns {number}
-     * @author ayuanlmo
-     * @description 计算视频帧速率
-     * **/
-    private static calculateFrameRate(rFrameRate?: string, avgFrameRate?: string): number {
-        const rateString: string | undefined = rFrameRate || avgFrameRate;
-
-        if (!rateString) return 0;
-
-        const [numerator, denominator]: number[] = rateString.split('/').map(Number);
-
-        return denominator ? numerator / denominator : 0;
     }
 
     /**
@@ -368,7 +270,7 @@ class Ffmpeg {
             // 直接驱动 ffprobe 而非 fluent-ffmpeg.ffprobe：需要 -v error 抑制版本横幅、
             // 需要可取消的子进程句柄，以及可区分的 error/close 事件。
             const args: string[] = ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', mediaFile];
-            let proc: ChildProcess;
+            let proc: ChildProcess | null = null;
 
             try {
                 proc = spawn(ffprobePath, args, {windowsHide: true});
@@ -451,6 +353,100 @@ class Ffmpeg {
         ];
 
         return Ffmpeg.runRender(args, mediaFile, optPath, 'media-audio-av-error', ctx);
+    }
+
+    /**
+     * @method runRender
+     * @param {string[]} args - ffmpeg 参数
+     * @param {string} mediaFile - 源媒体路径（仅用于错误上下文）
+     * @param {string} outputPath - 产物路径
+     * @param {MediaErrorCode} failCode - 失败时上报的错误码
+     * @param {IpcMainEvent} [ctx]
+     * @returns {Promise<string>} - 产物路径
+     * @description spawn 一个一次性的 ffmpeg 渲染进程。必须同时监听 exit 与 error，
+     * 否则二进制缺失时只有 error 事件，Promise 将永不 settle 并挂死调用方。
+     * **/
+    private static runRender(
+        args: string[],
+        mediaFile: string,
+        outputPath: string,
+        failCode: MediaErrorCode,
+        ctx?: IpcMainEvent
+    ): Promise<string> {
+        return new Promise((resolve, reject): void => {
+            if (!ffmpegPath) {
+                const err = new MediaProbeError('media-binary-missing', mediaFile, 'FFmpeg runtime is unavailable.');
+
+                report(ctx, err);
+                reject(err);
+                return;
+            }
+
+            let stderr: string = '';
+            let settled: boolean = false;
+            let proc: ChildProcess | null = null;
+
+            try {
+                proc = spawn(ffmpegPath, args, {windowsHide: true});
+            } catch (e) {
+                const err: MediaProbeError = new MediaProbeError(failCode, mediaFile, distillStderr((e as Error).message), (e as Error).message);
+
+                report(ctx, err);
+                reject(err);
+                return;
+            }
+
+            const settle = (fn: () => void): void => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                fn();
+            };
+
+            const fail = (err: MediaProbeError): void => {
+                settle((): void => {
+                    report(ctx, err);
+                    reject(err);
+                });
+            };
+
+            const timer = setTimeout((): void => {
+                proc.kill('SIGKILL');
+                fail(new MediaProbeError(failCode, mediaFile, `Timed out after ${RENDER_TIMEOUT_MS / 1000}s.`, stderr));
+            }, RENDER_TIMEOUT_MS);
+
+            proc.stderr?.on('data', (chunk: Buffer): void => {
+                stderr += chunk.toString();
+            });
+            proc.on('error', (e: Error): void => {
+                fail(new MediaProbeError(failCode, mediaFile, distillStderr(e.message), e.message));
+            });
+            proc.on('close', (code: number | null): void => {
+                if (code === 0) {
+                    settle((): void => resolve(outputPath));
+                    return;
+                }
+                fail(new MediaProbeError(failCode, mediaFile, distillStderr(stderr), stderr));
+            });
+        });
+    }
+
+    /**
+     * @method calculateFrameRate
+     * @param {string} [rFrameRate] 帧速率
+     * @param {string} [avgFrameRate] 平均帧速率
+     * @returns {number}
+     * @author ayuanlmo
+     * @description 计算视频帧速率
+     * **/
+    private static calculateFrameRate(rFrameRate?: string, avgFrameRate?: string): number {
+        const rateString: string | undefined = rFrameRate || avgFrameRate;
+
+        if (!rateString) return 0;
+
+        const [numerator, denominator]: number[] = rateString.split('/').map(Number);
+
+        return denominator ? numerator / denominator : 0;
     }
 
 }

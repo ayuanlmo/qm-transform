@@ -3,6 +3,7 @@ import {createRequire} from 'node:module';
 import {rmSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {platform} from "node:os";
+import forgeConfig from '../forge.config.mjs';
 
 // 不走 `electron-forge make`：CLI 的自检用 `pnpm config get node-linker`，而 pnpm 10 只读全局配置，
 // 看不见本项目 .npmrc 里的 hoisted，布局正确也会被判不合格。
@@ -12,8 +13,18 @@ void (async () => {
         process.exit(1);
     const require = createRequire(import.meta.url);
     const OUT_DIR = resolve('dist', 'msix');
-    const appName = require('../forge.config').packagerConfig.name;
+    const appName = forgeConfig.packagerConfig.name;
     const packagedDir = join(OUT_DIR, `${appName}-win32-x64`);
+    const msixMaker = forgeConfig.makers.find((maker) => maker.name === '@electron-forge/maker-msix');
+    const kit = msixMaker?.config;
+
+    if (!kit?.windowsKitPath && !kit?.windowsKitVersion) {
+        console.error('[make:msix] 找不到包含 makeappx.exe 和 makepri.exe 的 Windows SDK');
+        console.error('[make:msix] 当前 SDK 目录只包含签名工具时，需要在 Visual Studio Installer 中安装');
+        console.error('[make:msix] “Windows SDK for Desktop C++”或“Windows Application Packaging”组件');
+        console.error('[make:msix] 也可以用 QM_WINDOWS_KIT_PATH=<bin\\版本\\x64> 或 QM_WINDOWS_KIT_VERSION=<版本> 指定');
+        process.exit(1);
+    }
 
     try {
         rmSync(packagedDir, {recursive: true, force: true});

@@ -114,6 +114,16 @@ class AppUpdate {
         });
     }
 
+    public checkForUpdates(silent: boolean = false): void {
+        // 后发起的检查决定通知方式：启动的静默检查撞上用户手动点「检查更新」时，
+        // 用户点了就一定要看到结果。重复的网络请求由 electron-updater 自己合并。
+        this.silent = silent;
+
+        autoUpdater.checkForUpdates().catch((): void => {
+            this.silent = false;
+        });
+    }
+
     /**
      * @method getErrorType
      * @description 分类只用来挑一句本地化文案，宁缺毋滥：latest.yml 缺失、资产改名导致的 404
@@ -134,16 +144,6 @@ class AppUpdate {
         }
 
         return 'unknown';
-    }
-
-    public checkForUpdates(silent: boolean = false): void {
-        // 后发起的检查决定通知方式：启动的静默检查撞上用户手动点「检查更新」时，
-        // 用户点了就一定要看到结果。重复的网络请求由 electron-updater 自己合并。
-        this.silent = silent;
-
-        autoUpdater.checkForUpdates().catch((): void => {
-            this.silent = false;
-        });
     }
 }
 

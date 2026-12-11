@@ -1,4 +1,3 @@
-import "./setPublicPath";
 import {createRoot, Root} from "react-dom/client";
 import * as React from "react";
 import {StrictMode} from "react";
@@ -11,6 +10,7 @@ import "./style/App-Light.scss";
 import "./style/App-Dark.scss";
 import "./style/index.scss";
 import App from "./App";
+import {initializeMediaFormats} from "./const/formatType";
 import "./conf/AppConfig";
 
 const RootComponent: React.FC = (): React.JSX.Element => {
@@ -26,9 +26,14 @@ const RootComponent: React.FC = (): React.JSX.Element => {
     'use strict';
     const _Root_App: Root = createRoot(document.getElementById('__lmo_app__') as HTMLElement);
 
-    _Root_App.render(
-        <StrictMode>
-            <RootComponent/>
-        </StrictMode> as React.JSX.Element
-    );
+    void (async (): Promise<void> => {
+        await initializeMediaFormats();
+        _Root_App.render(
+            <StrictMode>
+                <RootComponent/>
+            </StrictMode> as React.JSX.Element
+        );
+    })().catch((error: unknown): void => {
+        console.error('Failed to initialize media format metadata:', error);
+    });
 })();

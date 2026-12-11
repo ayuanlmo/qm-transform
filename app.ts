@@ -1,18 +1,21 @@
 import {app, BrowserWindow, Display, globalShortcut, nativeTheme, screen, session, Size} from "electron";
 import {join} from "path";
+import {pathToFileURL} from "node:url";
 import {existsSync} from "fs";
 import Logger from "./lib/Logger";
 import {platform} from "os";
 import MainIpcHandles from "./app/MainIPC";
+import {createRuntimeBootstrap} from "./app/RuntimeIpc";
 // import AppMenu from "./lib/Menu";
 import AppUpdate from "./bin/AppUpdate";
-import {isStorePackaged} from "./bin/PackageEnv";
+import {isMicrosoftStorePackaged} from "./bin/PackageEnv";
 import taskManager from "./bin/TaskManager";
 import Extensions from "./DevTools";
+import {registerAppTempFileProtocol} from "./bin/AppTempFileProtocol";
 
 const __DEV_MODEL: boolean = !app.isPackaged;
 
-// 开发期资源在 <项目根>/public，打包后 CRA 把 public 内容平铺进 build/，
+// 开发期资源在 <项目根>/public，打包后 Vite 把 public 内容平铺进 build/，
 // 而 WindowsApps 等安装位的 CWD 不是安装目录，所以必须用绝对路径解析。
 const resolveIcon = (): string => {
     const candidates: string[] = [join(__dirname, 'favicon.ico'), join(app.getAppPath(), 'public', 'favicon.ico')];
@@ -28,6 +31,7 @@ class MainApp {
         if (!app.requestSingleInstanceLock())
             app.exit();
 
+        registerAppTempFileProtocol();
         app.on('ready', this.appReady);
 
         // 退出不等于 ffmpeg 结束。孤儿进程会继续占用输出文件，Windows 上还会让目录无法删除。
@@ -67,15 +71,35 @@ class MainApp {
                 titleBarStyle: platform() === 'linux' ? 'default' : 'hidden',
                 autoHideMenuBar: platform() === 'linux',
                 webPreferences: {
-                    nodeIntegration: true,
-                    webSecurity: false,
-                    contextIsolation: false
+                    preload: join(__dirname, 'app', 'Preload.js'),
+                    additionalArguments: [
+                        `--qm-runtime=${encodeURIComponent(JSON.stringify(createRuntimeBootstrap()))}`
+                    ],
+                    nodeIntegration: false,
+                    contextIsolation: true,
+                    sandbox: true,
+                    webSecurity: true
                 }
             });
 
+            const developmentOrigin = `http://localhost:${process.env.PORT || 8088}/`;
+            const productionEntry = pathToFileURL(join(__dirname, 'index.html')).href;
+
+            this.mainWindow.webContents.setWindowOpenHandler(() => ({action: 'deny'}));
+            const preventUntrustedNavigation = (event: { preventDefault: () => void }, url: string): void => {
+                const allowed = __DEV_MODEL
+                    ? url.startsWith(developmentOrigin)
+                    : url === productionEntry;
+
+                if (!allowed) event.preventDefault();
+            };
+
+            this.mainWindow.webContents.on('will-navigate', preventUntrustedNavigation);
+            this.mainWindow.webContents.on('will-redirect', preventUntrustedNavigation);
+
             // MSIX 通道由商店负责更新，electron-updater 只在官网安装包上拉起：
             // 商店容器里它下载的安装包无法自行执行，留下的只是一个必然失败的检查。
-            this.appUpdate = isStorePackaged() ? undefined : new AppUpdate(this.mainWindow);
+            this.appUpdate = isMicrosoftStorePackaged() ? undefined : new AppUpdate(this.mainWindow);
             new MainIpcHandles(this.mainWindow, this.appUpdate);
 
             Logger.info('launching...');

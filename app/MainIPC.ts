@@ -5,6 +5,7 @@ import WindowStatusIpc from "./WindowStatusIpc";
 import AppDirectoryDialogIpc from "./AppDirectoryDialogIpc";
 import ExternalUrlIpc from "./ExternalUrlIpc";
 import SysIpc from "./SysIpc";
+import RuntimeIpc from "./RuntimeIpc";
 import TaskIpc from "./TaskIpc";
 import AppUpdate from "../bin/AppUpdate";
 import packageJSON from "../package.json";
@@ -12,6 +13,8 @@ import Logger from "../lib/Logger";
 import {getLocalConfigAsMain} from "../bin/Conf";
 import taskManager from "../bin/TaskManager";
 import {LogLevel} from "electron-log";
+import {getMediaTypeCatalog} from "../bin/MediaTypes";
+import type {IMediaTypeCatalog} from "../shared/mediaTypes";
 
 /**
  * @class MainIpcHandles
@@ -49,6 +52,7 @@ class MainIpcHandles {
         new AppDirectoryDialogIpc(window);
         new ExternalUrlIpc();
         new SysIpc();
+        new RuntimeIpc(window);
         new TaskIpc();
     }
 
@@ -65,6 +69,7 @@ class MainIpcHandles {
         ipcMain.on('main:on:get-app-version', (event: IpcMainEvent): void => {
             event.reply('main:on:get-app-version', packageJSON.version);
         });
+        ipcMain.handle('window:get-media-types', (): IMediaTypeCatalog => getMediaTypeCatalog());
         ipcMain.on('main:on:check-for-updates', (): void => {
             this.appUpdate?.checkForUpdates();
         });

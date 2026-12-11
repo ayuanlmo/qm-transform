@@ -1,13 +1,9 @@
-export const __G = global || window;
+import type {IQMBridge} from "../../shared/preload";
 
-const Global = {
-    requireNodeModule: <T>(moduleName: string): T => {
-        return __G['require'](moduleName);
-    }
-};
+export const qm: IQMBridge = (globalThis as typeof globalThis & { qm: IQMBridge }).qm;
 
 export const pathParse = (path: string): string => {
     return path.replace(/\\/g, '\\\\');
 };
 
-export default Global;
+export default {qm, pathParse};

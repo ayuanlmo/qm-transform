@@ -1,8 +1,9 @@
 import * as React from "react";
-import {ListItem, Card, ProgressBar, Button, Spinner, Text, Tooltip} from "@fluentui/react-components";
+import {Button, Card, ListItem, ProgressBar, Spinner, Text, Tooltip} from "@fluentui/react-components";
 import {LauncherSettings24Regular} from "@fluentui/react-icons";
 import YExtendTemplate from "../YExtendTemplate";
 import {formatDuration, formatFileSize} from "../../utils";
+import MediaDetails from "./MediaDetails";
 
 export interface IBaseTaskItemProps {
     data: IMediaInfo;
@@ -16,7 +17,8 @@ export interface IBaseTaskItemProps {
     headerTags?: React.ReactNode;
     infoBlock: React.ReactNode;
     optionsBlock?: React.ReactNode;
-    extraDialogs?: React.ReactNode;
+    // 额外参数/附属 UI 的挂载点（每任务参数面板、确认对话框等）
+    extraOptions?: React.ReactNode;
     startLabel: string;
     inProgressLabel: string;
     pauseLabel?: string;
@@ -36,7 +38,7 @@ const BaseTaskItem: React.FC<IBaseTaskItemProps> = (props: IBaseTaskItemProps): 
         headerTags,
         infoBlock,
         optionsBlock,
-        extraDialogs,
+        extraOptions,
         startLabel,
         inProgressLabel,
         pauseLabel,
@@ -92,6 +94,9 @@ const BaseTaskItem: React.FC<IBaseTaskItemProps> = (props: IBaseTaskItemProps): 
                         </div>
                         <div className={'task-item-media-info-name'}>
                             {headerTags}
+                            <span style={{marginLeft: '.25rem', display: 'inline-flex'}}>
+                                <MediaDetails data={data}/>
+                            </span>
                             <Tooltip
                                 content={data.baseName}
                                 relationship="label"
@@ -129,8 +134,7 @@ const BaseTaskItem: React.FC<IBaseTaskItemProps> = (props: IBaseTaskItemProps): 
                                         if (isProcessing && !isPaused) return;
                                         onOpenSettings();
                                     }}
-                                />
-                                }
+                                />}
                             </div>
                             <div>
                                 {canPauseResume ?
@@ -162,7 +166,7 @@ const BaseTaskItem: React.FC<IBaseTaskItemProps> = (props: IBaseTaskItemProps): 
                                 }
                             </div>
                         </div>
-                        {extraDialogs}
+                        {extraOptions}
                     </div>
                 </div>
             </Card>

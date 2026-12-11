@@ -19,6 +19,7 @@ declare global {
 
     // 设置配置项
     interface IDefaultSettingConfig {
+        schemaVersion: number; // 配置结构版本，由主进程读取/保存时补齐
         // 外观
         theme: {
             lang: string; // 语言
@@ -64,6 +65,8 @@ declare global {
         status: 'ready' | 'processing' | 'paused' | 'complete' | 'error'; // 状态
         progress: number; // 进度（0-100）
         quality: MediaQuality;
+        compressionRate?: number;
+        lossless?: boolean; // 音频提取：是否无损抽取（流拷贝）
         videoParams: VideoEncodingParams;
         audioParams: AudioEncodingParams;
     }
