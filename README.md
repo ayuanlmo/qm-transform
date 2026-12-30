@@ -130,11 +130,18 @@ The app is identical in both formats; only delivery and updates differ.
 | Distribution | [GitHub Releases](https://github.com/ayuanlmo/QM-Transform/releases) | Microsoft Store                                                        |
 | Updates      | In-app "Check for Updates"                                           | Handled by the Store; the in-app check is not started                  |
 | Install      | Directory you pick during setup                                      | `WindowsApps`, inside an app container                                 |
-| Signing      | Not signed (no certificate)                                          | Re-signed by the Store on submission                                   |
+| Signing      | Windows installers are code-signed for free by the SignPath Foundation, with the signing certificate provided by the SignPath Foundation.                                          | Re-signed by the Store on submission                                   |
 | Config       | `%LOCALAPPDATA%\QM-Transform`                                        | Same path, redirected by the OS into the package's `LocalCache` folder |
 
 The path is the same in both formats; inside an MSIX package the operating system points it at the package's own
 storage, so settings do not migrate between the `.exe` and the Store build.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Team roles: maintainer / committer / reviewer — ayuanlmo
+- Privacy policy: this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
 ---
 

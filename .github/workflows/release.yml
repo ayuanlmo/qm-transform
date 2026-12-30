@@ -14,6 +14,8 @@ on:
 
 permissions:
   contents: write
+  # SignPath action 用 GITHUB_TOKEN 下载 artifact、读 job 详情，缺了会 403
+  actions: read
 
 concurrency:
   group: release-${{ github.event.release.tag_name || inputs.tag }}
@@ -88,13 +90,90 @@ jobs:
       - name: 构建
         run: pnpm build
 
+      # 只把要签名的 exe 单独上传（upload-artifact 会打 ZIP，SignPath 配置的根元素就是 zip-file）
+      - name: 上传未签名 exe
+        id: upload-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-windows-exe
+          path: dist/QM-Transform.Setup.*.exe
+          if-no-files-found: error
+
+      # 先跑 test-signing 验证；正式发布时把 signing-policy-slug 换成 release-signing
+      - name: SignPath 签名
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: '8313cca8-56f1-4012-856d-c5b09e579d6b'
+          project-slug: 'qm-transform'
+          signing-policy-slug: 'test-signing'
+          artifact-configuration-slug: 'initial-version'
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+          parameters: |
+            version: ${{ toJSON(needs.prepare.outputs.version) }}
+
+      # 用签名后的 exe 覆盖 dist、重算 latest.yml、删 blockmap。
+      # 逻辑内联而不放仓库脚本：checkout 的是 Release tag 的代码，旧 tag 里没有
+      # 仓库脚本，内联后手动按任意 tag 重跑（含重建旧 Release）都能工作
+      - name: 回填签名产物
+        run: |
+          node - signed dist <<'EOF'
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const crypto = require("node:crypto");
+
+          const signedDir = process.argv[2] ?? 'signed';
+          const distDir = process.argv[3] ?? 'dist';
+          const ymlPath = path.join(distDir, 'latest.yml');
+
+          if (!fs.existsSync(ymlPath)) throw new Error(`找不到 ${ymlPath}`);
+
+          let yml = fs.readFileSync(ymlPath, 'utf8');
+          const pathMatch = yml.match(/^path:\s*(\S+)\s*$/m);
+
+          if (!pathMatch) throw new Error('latest.yml 里没有 path 字段');
+
+          const exeName = pathMatch[1];
+          let signedExe = path.join(signedDir, exeName);
+
+          if (!fs.existsSync(signedExe)) {
+              // 兜底：目标目录里唯一的 exe
+              const exes = fs.readdirSync(signedDir).filter((f) => /\.exe$/i.test(f));
+
+              if (exes.length !== 1)
+                  throw new Error(`在 ${signedDir} 里找不到 ${exeName}（候选：${exes.join(', ') || '无'}）`);
+
+              signedExe = path.join(signedDir, exes[0]);
+          }
+
+          const buf = fs.readFileSync(signedExe);
+          const sha512 = crypto.createHash('sha512').update(buf).digest('base64');
+          const size = buf.length;
+          const oldSha = (yml.match(/^sha512:\s*(\S+)\s*$/m) ?? [])[1];
+          const oldSize = (yml.match(/^\s*size:\s*(\d+)\s*$/m) ?? [])[1];
+
+          fs.copyFileSync(signedExe, path.join(distDir, exeName));
+
+          if (oldSha) yml = yml.split(oldSha).join(sha512);
+          if (oldSize) yml = yml.split(`size: ${oldSize}`).join(`size: ${size}`);
+
+          yml = yml.replace(/^\s*blockMapSize:.*\r?\n/gm, '');
+          fs.writeFileSync(ymlPath, yml);
+
+          for (const f of fs.readdirSync(distDir))
+              if (/\.blockmap$/i.test(f)) fs.rmSync(path.join(distDir, f));
+
+          console.log(`已用签名后的 ${exeName} 覆盖，latest.yml 已更新：sha512=${sha512.slice(0, 16)}… size=${size}`);
+          EOF
+
       - uses: actions/upload-artifact@v4
         with:
           name: dist-windows
           path: |
             dist/*.exe
             dist/*.yml
-            dist/*.blockmap
             !dist/builder-debug.yml
           if-no-files-found: error
 
