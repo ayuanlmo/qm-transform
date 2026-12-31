@@ -1,6 +1,6 @@
 name: Release
 
-# 构建三平台产物并回填到 Release。Release 发布触发；也可手动按 tag 重跑（回填到已有 Release）。MSIX 除外
+# 构建三平台产物并回填到 Release。Release 发布触发；也可手动按 tag 重跑（回填到已有 Release）。MSIX 走 msstore.yml
 
 on:
   release:
@@ -14,7 +14,7 @@ on:
 
 permissions:
   contents: write
-  # SignPath action 用 GITHUB_TOKEN 下载 artifact、读 job 详情，缺了会 403
+  # SignPath action 需要 actions:read 下载 artifact，否则 403
   actions: read
 
 concurrency:
@@ -25,13 +25,13 @@ env:
 
 jobs:
   prepare:
-    name: 校验版本号
+    name: Verify version (校验版本号)
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.verify.outputs.version }}
       tag: ${{ steps.verify.outputs.tag }}
     steps:
-      - name: 版本号取 Release 标题，退回 tag
+      - name: Resolve version from release title, fallback to tag (版本号取 Release 标题，退回 tag)
         id: verify
         env:
           NAME: ${{ github.event.release.name }}
@@ -81,17 +81,16 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
 
-      - name: 安装依赖
+      - name: Install dependencies (安装依赖)
         run: pnpm install --frozen-lockfile
 
-      - name: 版本号来自 Release
+      - name: Set version from release (版本号来自 Release)
         run: pnpm pkg set version='${{ needs.prepare.outputs.version }}'
 
-      - name: 构建
+      - name: Build (构建)
         run: pnpm build
 
-      # 只把要签名的 exe 单独上传（upload-artifact 会打 ZIP，SignPath 配置的根元素就是 zip-file）
-      - name: 上传未签名 exe
+      - name: Upload unsigned exe (上传未签名 exe)
         id: upload-unsigned
         uses: actions/upload-artifact@v4
         with:
@@ -99,25 +98,33 @@ jobs:
           path: dist/QM-Transform.Setup.*.exe
           if-no-files-found: error
 
-      # 先跑 test-signing 验证；正式发布时把 signing-policy-slug 换成 release-signing
-      - name: SignPath 签名
+      - name: Resolve signing policy (解析签名策略)
+        id: policy
+        run: |
+          raw='${{ vars.SIGNPATH_SIGNING_POLICY }}'
+          case "$raw" in
+            ''|test|test-signing) echo "slug=test-signing" >> "$GITHUB_OUTPUT" ;;
+            release|release-signing) echo "slug=release-signing" >> "$GITHUB_OUTPUT" ;;
+            *) echo "未知的 SIGNPATH_SIGNING_POLICY: $raw（允许 test/release）" >&2; exit 1 ;;
+          esac
+
+      - name: Sign with SignPath (SignPath 签名)
         uses: signpath/github-action-submit-signing-request@v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: '8313cca8-56f1-4012-856d-c5b09e579d6b'
           project-slug: 'qm-transform'
-          signing-policy-slug: 'test-signing'
-          # 不填 slug：用项目默认 artifact configuration（根元素 zip-file，与网页手动验证用的一致）
+          # 签名策略由仓库变量 SIGNPATH_SIGNING_POLICY 控制（test/release），换正式证书后改变量即可
+          signing-policy-slug: ${{ steps.policy.outputs.slug }}
+          # 不填 slug 用项目默认 artifact configuration（根元素 zip-file）
           github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
           wait-for-completion: true
           output-artifact-directory: signed
           parameters: |
             version: ${{ toJSON(needs.prepare.outputs.version) }}
 
-      # 用签名后的 exe 覆盖 dist、重算 latest.yml、删 blockmap。
-      # 逻辑内联而不放仓库脚本：checkout 的是 Release tag 的代码，旧 tag 里没有
-      # 仓库脚本，内联后手动按任意 tag 重跑（含重建旧 Release）都能工作
-      - name: 回填签名产物
+      # 内联而非仓库脚本：checkout 的是 tag 代码，旧 tag 无脚本，内联后任意 tag 可重跑
+      - name: Finalize signed artifacts (回填签名产物)
         run: |
           node - signed dist <<'EOF'
           const fs = require("node:fs");
@@ -182,7 +189,7 @@ jobs:
     needs: prepare
     runs-on: macos-latest
     env:
-      # 没有开发者证书，别让构建去钥匙串里找签名身份
+      # 无开发者证书，禁止构建查找钥匙串签名身份
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v4
@@ -196,8 +203,8 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
 
-      # clean:binaries 按 process.arch 删不匹配的 ffprobe，runner 是 x64 就会把它装进 arm64 包
-      - name: runner 必须是 arm64
+      # clean:binaries 按 runner 架构删 ffprobe，x64 runner 会污染 arm64 包
+      - name: Verify arm64 runner (runner 必须是 arm64)
         run: |
           ARCH="$(node -p "process.arch")"
 
@@ -206,13 +213,13 @@ jobs:
             exit 1
           fi
 
-      - name: 安装依赖
+      - name: Install dependencies (安装依赖)
         run: pnpm install --frozen-lockfile
 
-      - name: 版本号来自 Release
+      - name: Set version from release (版本号来自 Release)
         run: pnpm pkg set version='${{ needs.prepare.outputs.version }}'
 
-      - name: 构建
+      - name: Build (构建)
         run: pnpm build
 
       - uses: actions/upload-artifact@v4
@@ -241,13 +248,13 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
 
-      - name: 安装依赖
+      - name: Install dependencies (安装依赖)
         run: pnpm install --frozen-lockfile
 
-      - name: 版本号来自 Release
+      - name: Set version from release (版本号来自 Release)
         run: pnpm pkg set version='${{ needs.prepare.outputs.version }}'
 
-      - name: 构建
+      - name: Build (构建)
         run: pnpm build
 
       - uses: actions/upload-artifact@v4
@@ -262,7 +269,7 @@ jobs:
           if-no-files-found: error
 
   upload:
-    name: 回填 Release
+    name: Upload to release (回填 Release)
     needs: [ prepare, windows, macos, linux ]
     runs-on: ubuntu-latest
     steps:
@@ -272,7 +279,7 @@ jobs:
           path: assets
           merge-multiple: true
 
-      - name: 上传
+      - name: Upload release assets (上传)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
@@ -281,10 +288,10 @@ jobs:
         run: |
           set -euo pipefail
 
-          # 少了 latest*.yml，应用就不知道有新版本
+          # latest*.yml 缺失会让 electron-updater 检测不到更新
           ls assets/latest*.yml > /dev/null
 
-          # Release 不存在就新建（重建场景通常已存在，这句兜底）
+          # Release 通常已存在（重建场景），此处兜底新建
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$VERSION"
           gh release upload "$TAG" assets/* --clobber
           gh release view "$TAG"
