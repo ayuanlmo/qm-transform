@@ -129,10 +129,16 @@ Windows 版同时以 `.msix` 形式发布到 Microsoft Store。
 | 分发渠道 | [GitHub Releases](https://github.com/ayuanlmo/QM-Transform/releases) | Microsoft Store                           |
 | 更新方式 | 应用内「检查更新」                                                   | 由商店负责，应用内不再启动更新检查        |
 | 安装位置 | 安装时您选择的目录                                                   | `WindowsApps`，运行在应用容器内           |
-| 签名     | 不签名（没有证书）                                                   | 提交后由商店代签                          |
+| 签名     | Windows 安装包由 SignPath Foundation 免费代码签名，证书由 SignPath Foundation 提供                                                  | 提交后由商店代签                          |
 | 配置目录 | `%LOCALAPPDATA%\QM-Transform`                                        | 同一路径，由系统重定向到包内 `LocalCache` |
 
 两种格式用的路径写法一致，但在 MSIX 包里由操作系统把它指到包自己的存储位置，所以 `.exe` 和商店版之间的设置不会互相迁移。
+
+## 代码签名政策
+
+由 [SignPath.io](https://signpath.io) 免费提供代码签名服务，签名证书由 [SignPath Foundation](https://signpath.org) 提供。
+- 团队角色：维护者（Maintainer）/ 提交者（Committer）/ 审核者（Reviewer）—— ayuanlmo
+- 隐私政策：除非用户或程序的安装者、操作者明确提出要求，否则本程序不会向任何其他联网系统传输任何信息。
 
 ---
 
