@@ -107,7 +107,7 @@ jobs:
           organization-id: '8313cca8-56f1-4012-856d-c5b09e579d6b'
           project-slug: 'qm-transform'
           signing-policy-slug: 'test-signing'
-          artifact-configuration-slug: 'initial-version'
+          # 不填 slug：用项目默认 artifact configuration（根元素 zip-file，与网页手动验证用的一致）
           github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
           wait-for-completion: true
           output-artifact-directory: signed
