@@ -19,7 +19,7 @@ env:
 
 jobs:
   check:
-    name: 类型检查与单元测试
+    name: Typecheck and unit tests (类型检查与单元测试)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,11 +31,11 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
 
-      - name: 安装依赖
+      - name: Install dependencies (安装依赖)
         run: pnpm install --frozen-lockfile
 
-      - name: 检查
+      - name: Run checks (检查)
         run: pnpm check
 
-      - name: 真实媒体集成测试
+      - name: Media integration tests (真实媒体集成测试)
         run: pnpm test:integration

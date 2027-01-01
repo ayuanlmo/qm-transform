@@ -1,0 +1,115 @@
+name: Microsoft Store
+
+# 构建 MSIX 并提交 Microsoft Store 更新。注意：msstore publish 会删掉现有草稿并从上次已发布提交重建，
+# 必须先 publish 再改 metadata；语言键必须存在于 Listings；版本必须高于商店在线包；认证需 1–3 个工作日。
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '要发布的版本（如 2.3.1），须高于商店在线包版本'
+        required: true
+      publish:
+        description: 'true=提交商店认证；false=只建草稿供 Partner Center 人工确认'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-publish
+
+env:
+  NODE_VERSION: '24'
+  # 商店产品 ID（Partner Center 产品标识页的 Store ID；≠ Seller ID ≠ 包名）
+  STORE_PRODUCT_ID: '<填入 Store ID>'
+
+jobs:
+  publish:
+    name: Build MSIX and publish to Microsoft Store (构建 MSIX 并发布到商店)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout (检出代码)
+        uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js (安装 Node.js)
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies (安装依赖)
+        run: pnpm install --frozen-lockfile
+
+      - name: Set package version (设置版本号)
+        run: pnpm pkg set version='${{ inputs.version }}'
+
+      - name: Build MSIX (构建 MSIX)
+        run: pnpm run make:msix
+
+      - name: Setup Microsoft Store CLI (安装商店 CLI)
+        uses: microsoft/microsoft-store-apppublisher@v1.1
+
+      - name: Configure Store credentials (配置商店凭据)
+        run: msstore reconfigure --tenantId ${{ secrets.AZURE_AD_TENANT_ID }} --sellerId ${{ secrets.SELLER_ID }} --clientId ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }} --clientSecret ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+
+      - name: Publish package as draft (上传包并建草稿)
+        run: |
+          if [[ -z "$STORE_PRODUCT_ID" || "$STORE_PRODUCT_ID" == "<"* ]]; then
+            echo "请先在 msstore.yml 的 env.STORE_PRODUCT_ID 填入 Store ID" >&2
+            exit 1
+          fi
+
+          msix="dist/msix/make/msix/x64/QM-Transform-win32-x64-${{ inputs.version }}.msix"
+          test -f "$msix" || { echo "找不到产物：$msix" >&2; exit 1; }
+          msstore publish "$msix" -id "$STORE_PRODUCT_ID" --noCommit
+
+      - name: Fill release notes (填充更新日志)
+        shell: pwsh
+        run: |
+          $productId = $env:STORE_PRODUCT_ID
+          $notesFile = ".msstore/release-notes/${{ inputs.version }}.json"
+
+          if (!(Test-Path $notesFile)) {
+            Write-Host "::warning::未找到 $notesFile，ReleaseNotes 保持继承值"
+            exit 0
+          }
+
+          $notes = Get-Content -Raw $notesFile | ConvertFrom-Json
+          $submission = msstore submission get $productId | ConvertFrom-Json
+
+          foreach ($prop in $notes.PSObject.Properties) {
+            $lang = $prop.Name
+            $listing = $submission.Listings.$lang
+
+            if ($null -eq $listing) {
+              Write-Host "::warning::提交里没有 $lang 的 listing，跳过"
+              continue
+            }
+
+            $text = [string]$prop.Value
+
+            if ($text.Length -gt 1500) {
+              Write-Host "::warning::$lang 的 ReleaseNotes 超过 1500 字符（$($text.Length)），仍写入"
+            }
+
+            $listing.BaseListing.ReleaseNotes = $text
+          }
+
+          msstore submission update $productId ($submission | ConvertTo-Json -Depth 100 -Compress)
+
+      - name: Submit to Store (提交商店认证)
+        if: ${{ inputs.publish }}
+        run: |
+          msstore submission publish "$STORE_PRODUCT_ID"
+          msstore submission status "$STORE_PRODUCT_ID"
+
+      - name: Keep draft for manual review (保留草稿待人工确认)
+        if: ${{ !inputs.publish }}
+        run: echo "草稿已建立并写入更新日志，请到 Partner Center 确认后手动提交"
